@@ -156,7 +156,12 @@ func update_player_cards():
 	const HORIZONTAL_SPACING = 90  # 不同点数之间的横向间距
 	const VERTICAL_OVERLAP = 25    # 相同点数之间的纵向重叠
 	
-	var start_x = 50.0  # 起始X位置
+	# 计算所有卡牌组的总宽度
+	var total_width = (ranks.size() - 1) * HORIZONTAL_SPACING + CardButton.CARD_WIDTH
+	
+	# 居中显示：计算起始X位置
+	var container_width = get_viewport_rect().size.x
+	var start_x = (container_width - total_width) / 2.0
 	var current_x = start_x
 	
 	# 为每组点数创建卡牌
