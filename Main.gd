@@ -1,0 +1,303 @@
+extends Control
+
+@onready var game_manager = $GameManager
+@onready var player_cards_container = $PlayerCardsContainer
+@onready var ai_cards_count_label = $AICardsCountLabel
+@onready var play_button = $PlayButton
+@onready var pass_button = $PassButton
+@onready var start_button = $StartButton
+@onready var center_info_label = $CenterInfoLabel
+@onready var last_played_label = $LastPlayedLabel
+@onready var error_label = $ErrorLabel
+@onready var game_over_panel = $GameOverPanel
+@onready var winner_label = $GameOverPanel/WinnerLabel
+@onready var restart_button = $GameOverPanel/RestartButton
+@onready var quit_button = $GameOverPanel/QuitButton
+
+var card_buttons: Array[CardButton] = []
+
+# 拖选相关变量
+var is_dragging: bool = false
+var drag_start_pos: Vector2 = Vector2.ZERO
+var drag_end_pos: Vector2 = Vector2.ZERO
+
+func _ready():
+	# 连接GameManager信号
+	game_manager.game_started.connect(_on_game_started)
+	game_manager.cards_dealt.connect(_on_cards_dealt)
+	game_manager.turn_changed.connect(_on_turn_changed)
+	game_manager.cards_played.connect(_on_cards_played)
+	game_manager.game_over.connect(_on_game_over)
+	
+	# 连接按钮信号
+	start_button.pressed.connect(_on_start_button_pressed)
+	play_button.pressed.connect(_on_play_button_pressed)
+	pass_button.pressed.connect(_on_pass_button_pressed)
+	restart_button.pressed.connect(_on_restart_button_pressed)
+	quit_button.pressed.connect(_on_quit_button_pressed)
+	
+	# 初始化UI
+	show_menu()
+
+func _input(event: InputEvent) -> void:
+	if not player_cards_container.visible:
+		return
+	
+	# 只处理右键拖选，左键留给卡牌自己处理
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			if event.pressed:
+				# 开始拖选
+				is_dragging = true
+				drag_start_pos = event.position
+				drag_end_pos = event.position
+			else:
+				# 结束拖选
+				if is_dragging:
+					is_dragging = false
+					select_cards_in_rect()
+					queue_redraw()
+	
+	elif event is InputEventMouseMotion:
+		if is_dragging:
+			drag_end_pos = event.position
+			queue_redraw()
+
+func _draw() -> void:
+	# 绘制拖选框
+	if is_dragging:
+		var rect = get_drag_rect()
+		draw_rect(rect, Color(0.3, 0.6, 1.0, 0.2), true)
+		draw_rect(rect, Color(0.3, 0.6, 1.0, 0.8), false, 2.0)
+
+func get_drag_rect() -> Rect2:
+	var min_x = min(drag_start_pos.x, drag_end_pos.x)
+	var min_y = min(drag_start_pos.y, drag_end_pos.y)
+	var max_x = max(drag_start_pos.x, drag_end_pos.x)
+	var max_y = max(drag_start_pos.y, drag_end_pos.y)
+	return Rect2(min_x, min_y, max_x - min_x, max_y - min_y)
+
+func select_cards_in_rect() -> void:
+	var drag_rect = get_drag_rect()
+	
+	# 检查拖选框是否太小（小于10像素认为是点击而非拖选）
+	if drag_rect.size.x < 10 and drag_rect.size.y < 10:
+		return
+	
+	# 遍历所有卡牌，检查是否在拖选范围内
+	for btn in card_buttons:
+		var card_global_pos = player_cards_container.global_position + btn.position
+		var card_rect = Rect2(card_global_pos, Vector2(btn.CARD_WIDTH, btn.CARD_HEIGHT))
+		
+		# 如果卡牌与拖选框相交，则选中
+		if drag_rect.intersects(card_rect):
+			if btn.card not in game_manager.selected_cards:
+				game_manager.toggle_card_selection(btn.card)
+	
+	update_card_selection()
+
+func show_menu():
+	start_button.visible = true
+	play_button.visible = false
+	pass_button.visible = false
+	player_cards_container.visible = false
+	ai_cards_count_label.visible = false
+	center_info_label.visible = false
+	last_played_label.visible = false
+	error_label.visible = false
+	game_over_panel.visible = false
+
+func show_game():
+	start_button.visible = false
+	play_button.visible = true
+	pass_button.visible = true
+	player_cards_container.visible = true
+	ai_cards_count_label.visible = true
+	center_info_label.visible = true
+	last_played_label.visible = true
+	error_label.visible = true
+	error_label.text = ""
+	game_over_panel.visible = false
+
+func _on_start_button_pressed():
+	game_manager.start_game()
+
+func _on_game_started():
+	show_game()
+	center_info_label.text = "游戏开始！"
+
+func _on_cards_dealt():
+	update_player_cards()
+	update_ai_cards_count()
+
+func update_player_cards():
+	# 清除旧的卡牌按钮
+	for btn in card_buttons:
+		btn.queue_free()
+	card_buttons.clear()
+	
+	# 按点数分组
+	var rank_groups = {}
+	for card in game_manager.player_hand:
+		var rank = card.rank
+		if not rank_groups.has(rank):
+			rank_groups[rank] = []
+		rank_groups[rank].append(card)
+	
+	# 获取所有点数并排序（从大到小）
+	var ranks = rank_groups.keys()
+	ranks.sort_custom(func(a, b): 
+		var card_a = Card.new(Card.Suit.SPADE, a)
+		var card_b = Card.new(Card.Suit.SPADE, b)
+		return Card.compare(card_a, card_b, game_manager.current_level)
+	)
+	
+	# 计算卡牌位置
+	const HORIZONTAL_SPACING = 90  # 不同点数之间的横向间距
+	const VERTICAL_OVERLAP = 25    # 相同点数之间的纵向重叠
+	
+	var start_x = 50.0  # 起始X位置
+	var current_x = start_x
+	
+	# 为每组点数创建卡牌
+	for rank in ranks:
+		var cards = rank_groups[rank]
+		
+		# 按花色排序（让同花色的牌聚在一起）
+		cards.sort_custom(func(a, b): return a.suit < b.suit)
+		
+		var current_y = 0.0
+		for i in range(cards.size()):
+			var card = cards[i]
+			var btn = CardButton.new()
+			btn.setup(card)
+			btn.card_clicked.connect(_on_card_clicked)
+			
+			# 设置位置（相同点数的牌竖着叠放）
+			btn.position = Vector2(current_x, current_y)
+			btn.base_y = current_y
+			
+			player_cards_container.add_child(btn)
+			card_buttons.append(btn)
+			
+			# 下一张牌向下偏移（重叠显示）
+			current_y += VERTICAL_OVERLAP
+		
+		# 下一组点数向右偏移
+		current_x += HORIZONTAL_SPACING
+
+func update_ai_cards_count():
+	ai_cards_count_label.text = "AI剩余牌数: " + str(game_manager.ai_player.hand.size())
+
+func _on_card_clicked(card: Card):
+	game_manager.toggle_card_selection(card)
+	update_card_selection()
+
+func update_card_selection():
+	for btn in card_buttons:
+		var is_selected = btn.card in game_manager.selected_cards
+		if btn.is_selected != is_selected:
+			btn.set_selected(is_selected)
+
+func _on_play_button_pressed():
+	error_label.text = ""
+	
+	# 检查回合
+	if game_manager.current_turn != 0:
+		error_label.text = "错误：现在不是你的回合！"
+		return
+	
+	# 检查是否选择了牌
+	if game_manager.selected_cards.is_empty():
+		error_label.text = "错误：请先选择要出的牌！"
+		return
+	
+	# 检查牌型
+	var pattern = CardPattern.recognize(game_manager.selected_cards, game_manager.current_level)
+	if pattern.type == CardPattern.PatternType.INVALID:
+		error_label.text = "错误：选择的牌型无效！"
+		return
+	
+	# 如果上一次不是自己出的牌，需要检查是否能打过对方
+	if game_manager.last_played_by != 0:
+		if not CardPattern.can_beat(pattern, game_manager.last_pattern, game_manager.current_level):
+			if game_manager.last_pattern.type == CardPattern.PatternType.INVALID:
+				error_label.text = "错误：牌型识别失败！"
+			else:
+				error_label.text = "错误：无法打过上一手牌！需要：" + get_pattern_name(game_manager.last_pattern.type)
+			return
+	
+	if game_manager.player_play_cards():
+		update_player_cards()
+		update_card_selection()
+	else:
+		error_label.text = "错误：出牌失败！"
+
+func get_pattern_name(pattern_type: CardPattern.PatternType) -> String:
+	match pattern_type:
+		CardPattern.PatternType.SINGLE:
+			return "单牌"
+		CardPattern.PatternType.PAIR:
+			return "对子"
+		CardPattern.PatternType.TRIPLE:
+			return "三张"
+		CardPattern.PatternType.TRIPLE_PAIR:
+			return "三带二"
+		CardPattern.PatternType.STRAIGHT:
+			return "顺子"
+		CardPattern.PatternType.PAIR_STRAIGHT:
+			return "连对"
+		CardPattern.PatternType.BOMB:
+			return "炸弹"
+		CardPattern.PatternType.STRAIGHT_FLUSH:
+			return "同花顺"
+		_:
+			return "未知"
+
+func _on_pass_button_pressed():
+	game_manager.player_pass()
+
+func _on_turn_changed(player_index: int):
+	if player_index == 0:
+		center_info_label.text = "你的回合"
+		play_button.disabled = false
+		pass_button.disabled = false
+	else:
+		center_info_label.text = "AI的回合"
+		play_button.disabled = true
+		pass_button.disabled = true
+		# 延迟执行AI回合
+		await get_tree().create_timer(1.0).timeout
+		game_manager.ai_play_turn()
+
+func _on_cards_played(player_index: int, cards: Array):
+	var player_name = "玩家" if player_index == 0 else "AI"
+	
+	if cards.is_empty():
+		# 过牌
+		last_played_label.text = player_name + " 过牌"
+	else:
+		# 出牌
+		var card_texts = []
+		for card in cards:
+			card_texts.append(card.get_display_text())
+		last_played_label.text = player_name + "出牌: " + " ".join(card_texts)
+	
+	if player_index == 0:
+		update_player_cards()
+	else:
+		update_ai_cards_count()
+
+func _on_game_over(winner: int):
+	game_over_panel.visible = true
+	if winner == 0:
+		winner_label.text = "恭喜！你赢了！"
+	else:
+		winner_label.text = "AI获胜！再接再厉！"
+
+func _on_restart_button_pressed():
+	game_manager.restart_game()
+
+func _on_quit_button_pressed():
+	game_manager.quit_game()
+
