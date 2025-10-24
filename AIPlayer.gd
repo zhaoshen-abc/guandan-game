@@ -54,6 +54,8 @@ func find_best_play(last_pattern: CardPattern) -> Array[Card]:
 			return find_bigger_straight(last_pattern)
 		CardPattern.PatternType.PAIR_STRAIGHT:
 			return find_bigger_pair_straight(last_pattern)
+		CardPattern.PatternType.STEEL_PLATE:
+			return find_bigger_steel_plate(last_pattern)
 		CardPattern.PatternType.BOMB:
 			return find_bigger_bomb(last_pattern)
 		CardPattern.PatternType.STRAIGHT_FLUSH:
@@ -101,6 +103,51 @@ func find_bigger_straight(_last_pattern: CardPattern) -> Array[Card]:
 # 找更大的连对
 func find_bigger_pair_straight(_last_pattern: CardPattern) -> Array[Card]:
 	# 简化AI逻辑，直接尝试用炸弹
+	return find_any_bomb()
+
+# 找更大的钢板
+func find_bigger_steel_plate(last_pattern: CardPattern) -> Array[Card]:
+	# 统计每个点数的牌数
+	var rank_groups = {}
+	for card in hand:
+		var r = card.rank
+		if not rank_groups.has(r):
+			rank_groups[r] = []
+		rank_groups[r].append(card)
+	
+	# 寻找可以组成钢板的点数对
+	var ranks_with_3 = []
+	for r in rank_groups.keys():
+		if rank_groups[r].size() >= 3:
+			ranks_with_3.append(r)
+	
+	# 按权重排序
+	ranks_with_3.sort_custom(func(a, b): 
+		return Card.new(Card.Suit.SPADE, a).get_weight(current_level) > Card.new(Card.Suit.SPADE, b).get_weight(current_level)
+	)
+	
+	# 尝试找到连续的两个点数
+	for i in range(ranks_with_3.size() - 1):
+		var rank1 = ranks_with_3[i]
+		var rank2 = ranks_with_3[i + 1]
+		
+		var weight1 = Card.new(Card.Suit.SPADE, rank1).get_weight(current_level)
+		var weight2 = Card.new(Card.Suit.SPADE, rank2).get_weight(current_level)
+		
+		# 检查是否连续
+		if abs(weight1 - weight2) == 1:
+			# 组成钢板
+			var steel_cards: Array[Card] = []
+			for j in range(3):
+				steel_cards.append(rank_groups[rank1][j])
+			for j in range(3):
+				steel_cards.append(rank_groups[rank2][j])
+			
+			var pattern = CardPattern.recognize(steel_cards, current_level)
+			if CardPattern.can_beat(pattern, last_pattern, current_level):
+				return steel_cards
+	
+	# 如果没有更大的钢板，尝试用炸弹
 	return find_any_bomb()
 
 # 找更大的炸弹

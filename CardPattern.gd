@@ -10,6 +10,7 @@ enum PatternType {
 	TRIPLE_PAIR,  # 三带二
 	STRAIGHT,     # 顺子（至少5张）
 	PAIR_STRAIGHT,# 连对（至少3对）
+	STEEL_PLATE,  # 钢板（两组三张，点数连续）
 	BOMB,         # 炸弹（4张或更多）
 	STRAIGHT_FLUSH# 同花顺
 }
@@ -80,6 +81,12 @@ static func recognize(selected_cards: Array[Card], current_level: int) -> CardPa
 			if has_three and has_two:
 				return CardPattern.new(PatternType.TRIPLE_PAIR, sorted_cards, Card.new(Card.Suit.SPADE, three_rank).get_weight(current_level))
 	
+	# 钢板（两组三张，点数连续）
+	if count == 6:
+		var steel_pattern = check_steel_plate(sorted_cards, current_level)
+		if steel_pattern.type != PatternType.INVALID:
+			return steel_pattern
+	
 	# 顺子（至少5张连续的牌）
 	if count >= 5:
 		var straight_pattern = check_straight(sorted_cards, current_level)
@@ -120,6 +127,39 @@ static func check_straight(sorted_cards: Array[Card], current_level: int) -> Car
 			return CardPattern.new(PatternType.INVALID, [])
 	
 	return CardPattern.new(PatternType.STRAIGHT, sorted_cards, sorted_cards[0].get_weight(current_level))
+
+# 检查是否是钢板（两组三张，点数连续）
+static func check_steel_plate(sorted_cards: Array[Card], current_level: int) -> CardPattern:
+	if sorted_cards.size() != 6:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 统计每个点数的牌数
+	var rank_count = {}
+	for card in sorted_cards:
+		var r = card.rank
+		rank_count[r] = rank_count.get(r, 0) + 1
+	
+	# 必须有且仅有两种点数
+	if rank_count.size() != 2:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 两种点数都必须是3张
+	var ranks = rank_count.keys()
+	if rank_count[ranks[0]] != 3 or rank_count[ranks[1]] != 3:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 检查两个点数是否连续
+	# 按权重排序点数
+	var rank1_weight = Card.new(Card.Suit.SPADE, ranks[0]).get_weight(current_level)
+	var rank2_weight = Card.new(Card.Suit.SPADE, ranks[1]).get_weight(current_level)
+	
+	# 相差必须为1（连续）
+	if abs(rank1_weight - rank2_weight) != 1:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 返回钢板牌型，值为较大的那张牌的权重
+	var max_weight = max(rank1_weight, rank2_weight)
+	return CardPattern.new(PatternType.STEEL_PLATE, sorted_cards, max_weight)
 
 # 检查是否是连对
 static func check_pair_straight(sorted_cards: Array[Card], current_level: int) -> CardPattern:
@@ -172,15 +212,15 @@ static func can_beat(pattern1: CardPattern, pattern2: CardPattern, _current_leve
 				return pattern1.length > pattern2.length
 			return pattern1.value > pattern2.value
 		else:
-			return true  # 炸弹可以打任何非炸弹牌型
+			return true  # 炸弹可以打任何非炸弹牌型（包括钢板）
 	elif pattern2.type == PatternType.BOMB or pattern2.type == PatternType.STRAIGHT_FLUSH:
-		return false  # 非炸弹不能打炸弹
+		return false  # 非炸弹（包括钢板）不能打炸弹
 	
 	# 相同牌型才能比较
 	if pattern1.type != pattern2.type:
 		return false
 	
-	# 长度必须相同
+	# 长度必须相同（钢板固定6张）
 	if pattern1.length != pattern2.length:
 		return false
 	

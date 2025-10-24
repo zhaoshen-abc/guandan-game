@@ -252,6 +252,8 @@ func get_pattern_name(pattern_type: CardPattern.PatternType) -> String:
 			return "顺子"
 		CardPattern.PatternType.PAIR_STRAIGHT:
 			return "连对"
+		CardPattern.PatternType.STEEL_PLATE:
+			return "钢板"
 		CardPattern.PatternType.BOMB:
 			return "炸弹"
 		CardPattern.PatternType.STRAIGHT_FLUSH:
