@@ -43,22 +43,46 @@ func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
 		return
 	
-	# 只处理右键拖选，左键留给卡牌自己处理
-	if event is InputEventMouseButton:
+	# 处理触摸屏拖选（长按拖动）和鼠标右键拖选
+	if event is InputEventScreenTouch:
+		# 触摸屏事件
+		if event.pressed:
+			# 开始触摸，启动长按检测
+			is_dragging = false
+			drag_start_pos = event.position
+			drag_end_pos = event.position
+			# 延迟启动拖选模式（避免与点击冲突）
+			await get_tree().create_timer(0.3).timeout
+			if drag_start_pos.distance_to(drag_end_pos) < 20:
+				is_dragging = true
+		else:
+			# 结束触摸
+			if is_dragging:
+				is_dragging = false
+				select_cards_in_rect()
+				queue_redraw()
+	
+	elif event is InputEventScreenDrag:
+		# 触摸拖动
+		if is_dragging:
+			drag_end_pos = event.position
+			queue_redraw()
+	
+	elif event is InputEventMouseButton:
+		# 鼠标右键拖选（桌面端）
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			if event.pressed:
-				# 开始拖选
 				is_dragging = true
 				drag_start_pos = event.position
 				drag_end_pos = event.position
 			else:
-				# 结束拖选
 				if is_dragging:
 					is_dragging = false
 					select_cards_in_rect()
 					queue_redraw()
 	
 	elif event is InputEventMouseMotion:
+		# 鼠标拖动
 		if is_dragging:
 			drag_end_pos = event.position
 			queue_redraw()
