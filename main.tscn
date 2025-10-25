@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3 uid="uid://bqxwkxnhx5wwa"]
+[gd_scene load_steps=4 format=3 uid="uid://bqxwkxnhx5wwa"]
 
 [ext_resource type="Script" path="res://Main.gd" id="1_5r2vl"]
 [ext_resource type="Script" path="res://GameManager.gd" id="2_3xk7d"]
+[ext_resource type="PackedScene" uid="uid://cdcx5h4m3jxpw" path="res://GeneralSelectUI.tscn" id="3_general"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -204,4 +205,62 @@ offset_bottom = 90.0
 grow_horizontal = 2
 grow_vertical = 2
 text = "退出游戏"
+
+[node name="GeneralSelectUI" parent="." instance=ExtResource("3_general")]
+visible = false
+
+[node name="GeneralInfoPanel" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 20.0
+offset_top = -180.0
+offset_right = 220.0
+offset_bottom = -20.0
+grow_vertical = 0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="GeneralInfoPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="GeneralAvatarLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "武将名称 LV.1"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="GeneralInfoPanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="PassiveSkillLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "【被动】技能描述"
+autowrap_mode = 3
+
+[node name="HSeparator2" type="HSeparator" parent="GeneralInfoPanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="ActiveSkillButton" type="Button" parent="GeneralInfoPanel/VBoxContainer"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "主动技能"
+
+[node name="SkillUsesLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 0, 1)
+theme_override_font_sizes/font_size = 12
+text = "可用次数: 1/1"
+horizontal_alignment = 1
 

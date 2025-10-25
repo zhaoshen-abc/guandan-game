@@ -8,11 +8,12 @@ enum PatternType {
 	PAIR,         # 对子
 	TRIPLE,       # 三张
 	TRIPLE_PAIR,  # 三带二
-	STRAIGHT,     # 顺子（至少5张）
-	PAIR_STRAIGHT,# 连对（至少3对）
-	STEEL_PLATE,  # 钢板（两组三张，点数连续）
+	PAIR_STRAIGHT,# 连对/木板（至少3对）
+	STEEL_PLATE,  # 钢板（两组三张，点数连续，固定6张）
+	STRAIGHT,     # 顺子（仅限5张）
 	BOMB,         # 炸弹（4张或更多）
-	STRAIGHT_FLUSH# 同花顺
+	STRAIGHT_FLUSH,# 同花顺（5张同花色连续牌）
+	FOUR_JOKERS   # 四大天王（四张大小王）
 }
 
 var type: PatternType
@@ -49,6 +50,12 @@ static func recognize(selected_cards: Array[Card], current_level: int) -> CardPa
 	if count == 3:
 		if sorted_cards[0].rank == sorted_cards[1].rank and sorted_cards[1].rank == sorted_cards[2].rank:
 			return CardPattern.new(PatternType.TRIPLE, sorted_cards, sorted_cards[0].get_weight(current_level))
+	
+	# 四大天王（特殊检查，最高优先级）
+	if count == 4:
+		var four_jokers = check_four_jokers(sorted_cards)
+		if four_jokers.type == PatternType.FOUR_JOKERS:
+			return four_jokers
 	
 	# 炸弹（4张或更多相同点数）
 	if count >= 4:
@@ -87,29 +94,30 @@ static func recognize(selected_cards: Array[Card], current_level: int) -> CardPa
 		if steel_pattern.type != PatternType.INVALID:
 			return steel_pattern
 	
-	# 顺子（至少5张连续的牌）
-	if count >= 5:
-		var straight_pattern = check_straight(sorted_cards, current_level)
-		if straight_pattern.type != PatternType.INVALID:
-			return straight_pattern
-	
-	# 连对（至少3对连续的对子）
+	# 连对（木板，至少3对连续的对子）
 	if count >= 6 and count % 2 == 0:
 		var pair_straight = check_pair_straight(sorted_cards, current_level)
 		if pair_straight.type != PatternType.INVALID:
 			return pair_straight
 	
-	# 同花顺
-	if count >= 5:
+	# 顺子（仅限5张）
+	if count == 5:
+		# 先检查同花顺
 		var flush_pattern = check_straight_flush(sorted_cards, current_level)
 		if flush_pattern.type != PatternType.INVALID:
 			return flush_pattern
+		
+		# 再检查普通顺子
+		var straight_pattern = check_straight(sorted_cards, current_level)
+		if straight_pattern.type != PatternType.INVALID:
+			return straight_pattern
 	
 	return CardPattern.new(PatternType.INVALID, sorted_cards)
 
-# 检查是否是顺子
+# 检查是否是顺子（策划案规定：仅限5张连续单牌）
 static func check_straight(sorted_cards: Array[Card], current_level: int) -> CardPattern:
-	if sorted_cards.size() < 5:
+	# 顺子必须是5张
+	if sorted_cards.size() != 5:
 		return CardPattern.new(PatternType.INVALID, [])
 	
 	# 移除王和级牌，顺子不能包含它们
@@ -121,10 +129,36 @@ static func check_straight(sorted_cards: Array[Card], current_level: int) -> Car
 	if valid_cards.size() != sorted_cards.size():
 		return CardPattern.new(PatternType.INVALID, [])
 	
+	# 检查是否有重复的牌（顺子必须是单牌）
+	for i in range(1, valid_cards.size()):
+		if valid_cards[i].rank == valid_cards[i-1].rank:
+			return CardPattern.new(PatternType.INVALID, [])
+	
 	# 检查是否连续
 	for i in range(1, valid_cards.size()):
 		if valid_cards[i].rank != valid_cards[i-1].rank - 1:
 			return CardPattern.new(PatternType.INVALID, [])
+	
+	# 特殊处理：A可作1（组成A-2-3-4-5）或13（组成10-J-Q-K-A），不可组成J-Q-K-A-2
+	# 检查是否是非法的环绕顺子
+	var has_ace = false
+	var has_two = false
+	var _has_king = false
+	var has_jack = false
+	
+	for card in valid_cards:
+		if card.rank == Card.Rank.ACE:
+			has_ace = true
+		if card.rank == Card.Rank.TWO:
+			has_two = true
+		if card.rank == Card.Rank.KING:
+			_has_king = true
+		if card.rank == Card.Rank.JACK:
+			has_jack = true
+	
+	# 不允许J-Q-K-A-2这样的环绕顺子
+	if has_ace and has_two and has_jack:
+		return CardPattern.new(PatternType.INVALID, [])
 	
 	return CardPattern.new(PatternType.STRAIGHT, sorted_cards, sorted_cards[0].get_weight(current_level))
 
@@ -178,15 +212,16 @@ static func check_pair_straight(sorted_cards: Array[Card], current_level: int) -
 	
 	return CardPattern.new(PatternType.PAIR_STRAIGHT, sorted_cards, sorted_cards[0].get_weight(current_level))
 
-# 检查是否是同花顺
+# 检查是否是同花顺（策划案：5张同花色连续牌）
 static func check_straight_flush(sorted_cards: Array[Card], current_level: int) -> CardPattern:
-	if sorted_cards.size() < 5:
+	# 同花顺必须是5张
+	if sorted_cards.size() != 5:
 		return CardPattern.new(PatternType.INVALID, [])
 	
 	# 检查是否同花
 	var first_suit = sorted_cards[0].suit
 	for card in sorted_cards:
-		if card.suit != first_suit:
+		if card.suit != first_suit or card.suit == Card.Suit.JOKER:
 			return CardPattern.new(PatternType.INVALID, [])
 	
 	# 检查是否是顺子
@@ -196,34 +231,83 @@ static func check_straight_flush(sorted_cards: Array[Card], current_level: int) 
 	
 	return CardPattern.new(PatternType.INVALID, [])
 
+# 检查是否是四大天王（四张大小王）
+static func check_four_jokers(sorted_cards: Array[Card]) -> CardPattern:
+	if sorted_cards.size() != 4:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	var joker_count = 0
+	for card in sorted_cards:
+		if card.suit == Card.Suit.JOKER:
+			joker_count += 1
+	
+	if joker_count == 4:
+		return CardPattern.new(PatternType.FOUR_JOKERS, sorted_cards, 10000)  # 最高权重
+	
+	return CardPattern.new(PatternType.INVALID, [])
+
 # 比较两个牌型，返回true表示pattern1可以打过pattern2
+# 策划案牌型强度：单张 < 对子 < 三张 < 三带二 < 三连对(木板) < 钢板 < 顺子 < 4张炸弹 < 5张炸弹 < 同花顺 < 6张及以上炸弹 < 四大天王
 static func can_beat(pattern1: CardPattern, pattern2: CardPattern, _current_level: int) -> bool:
 	# 如果pattern2是INVALID，说明是首次出牌，任何有效牌型都可以
 	if pattern2.type == PatternType.INVALID:
 		return pattern1.type != PatternType.INVALID
 	
-	# 炸弹和同花顺特殊处理
-	if pattern1.type == PatternType.BOMB or pattern1.type == PatternType.STRAIGHT_FLUSH:
-		if pattern2.type == PatternType.BOMB or pattern2.type == PatternType.STRAIGHT_FLUSH:
-			# 炸弹之间比较：先比牌型（同花顺>炸弹），再比长度，最后比大小
-			if pattern1.type != pattern2.type:
-				return pattern1.type == PatternType.STRAIGHT_FLUSH
-			if pattern1.length != pattern2.length:
-				return pattern1.length > pattern2.length
-			return pattern1.value > pattern2.value
-		else:
-			return true  # 炸弹可以打任何非炸弹牌型（包括钢板）
-	elif pattern2.type == PatternType.BOMB or pattern2.type == PatternType.STRAIGHT_FLUSH:
-		return false  # 非炸弹（包括钢板）不能打炸弹
+	# 获取牌型强度等级
+	var strength1 = get_pattern_strength(pattern1)
+	var strength2 = get_pattern_strength(pattern2)
 	
-	# 相同牌型才能比较
+	# 如果强度等级不同，直接比较强度
+	if strength1 > strength2:
+		return true
+	elif strength1 < strength2:
+		return false
+	
+	# 相同牌型才能比较大小
 	if pattern1.type != pattern2.type:
 		return false
 	
-	# 长度必须相同（钢板固定6张）
+	# 对于炸弹，先比长度，再比大小
+	if pattern1.type == PatternType.BOMB:
+		if pattern1.length != pattern2.length:
+			return pattern1.length > pattern2.length
+		return pattern1.value > pattern2.value
+	
+	# 长度必须相同（除炸弹外）
 	if pattern1.length != pattern2.length:
 		return false
 	
 	# 比较大小
 	return pattern1.value > pattern2.value
+
+# 获取牌型强度等级
+static func get_pattern_strength(pattern: CardPattern) -> int:
+	match pattern.type:
+		PatternType.SINGLE:
+			return 1
+		PatternType.PAIR:
+			return 2
+		PatternType.TRIPLE:
+			return 3
+		PatternType.TRIPLE_PAIR:
+			return 4
+		PatternType.PAIR_STRAIGHT:
+			return 5  # 木板
+		PatternType.STEEL_PLATE:
+			return 6  # 钢板
+		PatternType.STRAIGHT:
+			return 7  # 顺子
+		PatternType.BOMB:
+			# 炸弹的强度取决于张数
+			if pattern.length == 4:
+				return 8  # 4张炸弹
+			elif pattern.length == 5:
+				return 9  # 5张炸弹
+			else:
+				return 11  # 6张及以上炸弹
+		PatternType.STRAIGHT_FLUSH:
+			return 10  # 同花顺（介于5张炸弹和6张炸弹之间）
+		PatternType.FOUR_JOKERS:
+			return 12  # 四大天王（最强）
+	return 0
 

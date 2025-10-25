@@ -14,6 +14,16 @@ extends Control
 @onready var restart_button = $GameOverPanel/RestartButton
 @onready var quit_button = $GameOverPanel/QuitButton
 
+# 武将选择UI
+@onready var general_select_ui = $GeneralSelectUI
+
+# 武将技能UI
+@onready var general_info_panel = $GeneralInfoPanel
+@onready var general_avatar_label = $GeneralInfoPanel/VBoxContainer/GeneralAvatarLabel
+@onready var passive_skill_label = $GeneralInfoPanel/VBoxContainer/PassiveSkillLabel
+@onready var active_skill_button = $GeneralInfoPanel/VBoxContainer/ActiveSkillButton
+@onready var skill_uses_label = $GeneralInfoPanel/VBoxContainer/SkillUsesLabel
+
 var card_buttons: Array[CardButton] = []
 
 # 拖选相关变量
@@ -28,6 +38,7 @@ func _ready():
 	game_manager.turn_changed.connect(_on_turn_changed)
 	game_manager.cards_played.connect(_on_cards_played)
 	game_manager.game_over.connect(_on_game_over)
+	game_manager.general_selected.connect(_on_general_selected)
 	
 	# 连接按钮信号
 	start_button.pressed.connect(_on_start_button_pressed)
@@ -35,6 +46,10 @@ func _ready():
 	pass_button.pressed.connect(_on_pass_button_pressed)
 	restart_button.pressed.connect(_on_restart_button_pressed)
 	quit_button.pressed.connect(_on_quit_button_pressed)
+	active_skill_button.pressed.connect(_on_active_skill_pressed)
+	
+	# 连接武将选择UI信号
+	general_select_ui.general_confirmed.connect(_on_general_confirmed)
 	
 	# 初始化UI
 	show_menu()
@@ -130,6 +145,24 @@ func show_menu():
 	last_played_label.visible = false
 	error_label.visible = false
 	game_over_panel.visible = false
+	general_select_ui.visible = false
+	general_info_panel.visible = false
+
+func show_general_select():
+	start_button.visible = false
+	play_button.visible = false
+	pass_button.visible = false
+	player_cards_container.visible = false
+	ai_cards_count_label.visible = false
+	center_info_label.visible = false
+	last_played_label.visible = false
+	error_label.visible = false
+	game_over_panel.visible = false
+	general_select_ui.visible = true
+	general_info_panel.visible = false
+	
+	# 设置可用的武将
+	general_select_ui.setup_generals(game_manager.unlocked_generals)
 
 func show_game():
 	start_button.visible = false
@@ -142,9 +175,15 @@ func show_game():
 	error_label.visible = true
 	error_label.text = ""
 	game_over_panel.visible = false
+	general_select_ui.visible = false
+	general_info_panel.visible = true
+	
+	# 更新武将技能UI
+	update_general_ui()
 
 func _on_start_button_pressed():
-	game_manager.start_game()
+	# 显示武将选择界面
+	show_general_select()
 
 func _on_game_started():
 	show_game()
@@ -331,4 +370,178 @@ func _on_restart_button_pressed():
 
 func _on_quit_button_pressed():
 	game_manager.quit_game()
+
+# 武将选择确认
+func _on_general_confirmed(general_type: General.GeneralType):
+	game_manager.select_general(general_type)
+	# 开始游戏
+	game_manager.start_game()
+
+# 武将选择后
+func _on_general_selected(_general: General):
+	update_general_ui()
+
+# 更新武将技能UI
+func update_general_ui():
+	if not game_manager.current_general:
+		return
+	
+	var general = game_manager.current_general
+	general_avatar_label.text = general.general_name + " LV." + str(general.level)
+	
+	# 显示被动技能
+	var skills = get_general_skills_info(general.general_type)
+	passive_skill_label.text = "【被动】" + skills["passive"]
+	
+	# 更新主动技能按钮
+	active_skill_button.text = skills["active_name"]
+	active_skill_button.disabled = not general.can_use_skill()
+	
+	# 显示技能使用次数
+	skill_uses_label.text = "可用次数: " + str(general.skill_max_uses - general.skill_used_count) + "/" + str(general.skill_max_uses)
+
+# 获取武将技能信息
+func get_general_skills_info(general_type: General.GeneralType) -> Dictionary:
+	match general_type:
+		General.GeneralType.LIU_BEI:
+			return {
+				"active_name": "仁德补牌",
+				"passive": "首次过牌自动摸2张牌"
+			}
+		General.GeneralType.GUAN_YU:
+			return {
+				"active_name": "青龙破阵",
+				"passive": "对方出顺子/钢板时可用4张炸弹压制"
+			}
+		General.GeneralType.ZHANG_FEI:
+			return {
+				"active_name": "咆哮速出",
+				"passive": "无"
+			}
+		General.GeneralType.ZHUGE_LIANG:
+			return {
+				"active_name": "锦囊妙计",
+				"passive": "可查看牌堆顶3张牌"
+			}
+		General.GeneralType.CAO_CAO:
+			return {
+				"active_name": "唯才是举",
+				"passive": "自动检测顺子潜力牌"
+			}
+		General.GeneralType.SUN_QUAN:
+			return {
+				"active_name": "江东稳固",
+				"passive": "无"
+			}
+		General.GeneralType.LV_BU:
+			return {
+				"active_name": "无双乱舞",
+				"passive": "3张相同数字可压制同花顺"
+			}
+	
+	return {"active_name": "未知技能", "passive": "无"}
+
+# 主动技能按钮点击
+func _on_active_skill_pressed():
+	if not game_manager.current_general:
+		return
+	
+	if not game_manager.current_general.can_use_skill():
+		error_label.text = "技能已用完！"
+		return
+	
+	# 根据武将类型执行不同的技能
+	var general = game_manager.current_general
+	match general.general_type:
+		General.GeneralType.LIU_BEI:
+			activate_liu_bei_skill()
+		General.GeneralType.GUAN_YU:
+			activate_guan_yu_skill()
+		General.GeneralType.ZHANG_FEI:
+			activate_zhang_fei_skill()
+		General.GeneralType.ZHUGE_LIANG:
+			activate_zhuge_liang_skill()
+		General.GeneralType.CAO_CAO:
+			activate_cao_cao_skill()
+		General.GeneralType.SUN_QUAN:
+			activate_sun_quan_skill()
+		General.GeneralType.LV_BU:
+			activate_lv_bu_skill()
+	
+	# 更新UI
+	update_general_ui()
+	update_player_cards()
+
+# 刘备技能
+func activate_liu_bei_skill():
+	var drawn_cards = game_manager.current_general.liu_bei_skill(game_manager.player_hand, game_manager.player_deck)
+	for card in drawn_cards:
+		game_manager.player_hand.append(card)
+	game_manager.sort_player_hand()
+	center_info_label.text = "使用仁德补牌！摸了" + str(drawn_cards.size()) + "张牌"
+
+# 关羽技能（简化：提升选中的第一张牌）
+func activate_guan_yu_skill():
+	if game_manager.selected_cards.is_empty():
+		error_label.text = "请先选择一张要改变的牌！"
+		return
+	
+	var target_card = game_manager.selected_cards[0]
+	if game_manager.current_general.guan_yu_active_skill(game_manager.player_hand, target_card):
+		center_info_label.text = "使用青龙破阵！将一张牌改为J"
+		game_manager.sort_player_hand()
+
+# 张飞技能
+func activate_zhang_fei_skill():
+	var result = game_manager.current_general.zhang_fei_skill(game_manager.player_hand)
+	if result.is_empty():
+		error_label.text = "手牌数量不符或没有连续牌！"
+		return
+	center_info_label.text = "使用咆哮速出！"
+
+# 诸葛亮技能
+func activate_zhuge_liang_skill():
+	if game_manager.selected_cards.is_empty():
+		error_label.text = "请先选择一张要改变的牌！"
+		return
+	
+	# 简化：改为A
+	var target_card = game_manager.selected_cards[0]
+	if game_manager.current_general.zhuge_liang_active_skill(game_manager.player_hand, target_card, Card.Rank.ACE):
+		center_info_label.text = "使用锦囊妙计！调整了一张牌"
+		game_manager.sort_player_hand()
+
+# 曹操技能
+func activate_cao_cao_skill():
+	if game_manager.selected_cards.size() < 3:
+		error_label.text = "请先选择3张连贯的牌！"
+		return
+	
+	var drawn_cards = game_manager.current_general.cao_cao_active_skill(game_manager.player_hand, game_manager.selected_cards, game_manager.player_deck)
+	for card in drawn_cards:
+		game_manager.player_hand.append(card)
+	center_info_label.text = "使用唯才是举！摸了2张牌"
+	game_manager.sort_player_hand()
+
+# 孙权技能
+func activate_sun_quan_skill():
+	if game_manager.selected_cards.is_empty():
+		error_label.text = "请先选择一张要改变的牌！"
+		return
+	
+	var target_card = game_manager.selected_cards[0]
+	if game_manager.current_general.sun_quan_skill(game_manager.player_hand, [], target_card):
+		center_info_label.text = "使用江东稳固！调整了一张牌"
+		game_manager.sort_player_hand()
+
+# 吕布技能
+func activate_lv_bu_skill():
+	if game_manager.selected_cards.size() != 5:
+		error_label.text = "请先选择5张顺子！"
+		return
+	
+	var result = game_manager.current_general.lv_bu_active_skill(game_manager.selected_cards)
+	if not result.is_empty():
+		center_info_label.text = "使用无双乱舞！将顺子改为临时炸弹"
+		game_manager.sort_player_hand()
 

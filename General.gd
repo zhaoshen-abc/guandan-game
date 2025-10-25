@@ -1,0 +1,372 @@
+extends Node
+class_name General
+
+# 武将类型枚举
+enum GeneralType {
+	LIU_BEI,      # 刘备 - 辅助型·顺子适配
+	GUAN_YU,      # 关羽 - 攻击型·炸弹压制+顺子辅助
+	ZHANG_FEI,    # 张飞 - 爆发型·顺子速出
+	ZHUGE_LIANG,  # 诸葛亮 - 策略型·顺子规划
+	CAO_CAO,      # 曹操 - 策略型·顺子掌控
+	SUN_QUAN,     # 孙权 - 辅助型·顺子容错
+	LV_BU         # 吕布 - 爆发型·精准压制
+}
+
+# 武将基本信息
+var general_type: GeneralType
+var general_name: String
+var level: int = 1
+var experience: int = 0
+var max_level: int = 30
+
+# 技能使用次数（每局重置）
+var skill_used_count: int = 0
+var skill_max_uses: int = 1  # 主动技能每局可使用次数
+
+# 被动技能触发次数
+var passive_triggered: bool = false
+
+func _init(type: GeneralType):
+	general_type = type
+	general_name = get_general_name(type)
+
+# 获取武将名称
+static func get_general_name(type: GeneralType) -> String:
+	match type:
+		GeneralType.LIU_BEI:
+			return "刘备"
+		GeneralType.GUAN_YU:
+			return "关羽"
+		GeneralType.ZHANG_FEI:
+			return "张飞"
+		GeneralType.ZHUGE_LIANG:
+			return "诸葛亮"
+		GeneralType.CAO_CAO:
+			return "曹操"
+		GeneralType.SUN_QUAN:
+			return "孙权"
+		GeneralType.LV_BU:
+			return "吕布"
+	return ""
+
+# 获取武将描述
+func get_description() -> String:
+	match general_type:
+		GeneralType.LIU_BEI:
+			return "仁德为本，新手友好，侧重手牌容错与顺子凑齐"
+		GeneralType.GUAN_YU:
+			return "忠义勇猛，核心炸弹武将，兼顾顺子输出"
+		GeneralType.ZHANG_FEI:
+			return "勇猛善战，侧重快速出完手牌，核心为顺子爆发"
+		GeneralType.ZHUGE_LIANG:
+			return "神机妙算，侧重精准控牌与顺子预判"
+		GeneralType.CAO_CAO:
+			return "雄才大略，侧重长线顺子布局与手牌联动"
+		GeneralType.SUN_QUAN:
+			return "江东稳固，侧重顺子反压制与灵活调整"
+		GeneralType.LV_BU:
+			return "无双战力，次核心炸弹武将，兼顾顺子破局"
+	return ""
+
+# 重置每局技能次数
+func reset_per_game():
+	skill_used_count = 0
+	passive_triggered = false
+
+# 增加经验
+func add_experience(experience_points: int):
+	experience += experience_points
+	check_level_up()
+
+# 检查升级
+func check_level_up():
+	var exp_needed = get_exp_for_next_level()
+	while experience >= exp_needed and level < max_level:
+		level += 1
+		experience -= exp_needed
+		exp_needed = get_exp_for_next_level()
+		on_level_up()
+
+# 获取下一级所需经验
+func get_exp_for_next_level() -> int:
+	return level * 20  # 简单的线性成长
+
+# 升级时触发
+func on_level_up():
+	# 每5级提升技能效果
+	if level % 5 == 0:
+		improve_skill()
+
+# 提升技能效果
+func improve_skill():
+	# 子类可重写此方法
+	pass
+
+# 检查是否可以使用主动技能
+func can_use_skill() -> bool:
+	return skill_used_count < skill_max_uses
+
+# 使用主动技能
+func use_skill():
+	if can_use_skill():
+		skill_used_count += 1
+
+# 刘备技能：仁德补牌
+# 每局首次Pass自动触发，后续每关可主动1次
+func liu_bei_skill(hand: Array[Card], deck: Array[Card]) -> Array[Card]:
+	if not can_use_skill():
+		return []
+	
+	use_skill()
+	
+	# 从牌堆摸2张牌
+	if deck.size() < 2:
+		return []
+	
+	var drawn_cards: Array[Card] = []
+	drawn_cards.append(deck.pop_back())
+	drawn_cards.append(deck.pop_back())
+	
+	# 检查是否连贯
+	if abs(drawn_cards[0].rank - drawn_cards[1].rank) == 1:
+		# 连贯，统一花色为手牌中最多的花色
+		var most_common_suit = get_most_common_suit(hand)
+		drawn_cards[0].suit = most_common_suit
+		drawn_cards[1].suit = most_common_suit
+	else:
+		# 不连贯，只能调整1张牌的数字
+		# 简化处理：向第一张牌靠拢
+		if drawn_cards[0].rank != drawn_cards[1].rank:
+			var new_rank_value = drawn_cards[0].rank + 1 if drawn_cards[0].rank < Card.Rank.KING else drawn_cards[0].rank - 1
+			drawn_cards[1].rank = new_rank_value as Card.Rank
+	
+	return drawn_cards
+
+# 获取手牌中最多的花色
+func get_most_common_suit(hand: Array[Card]) -> Card.Suit:
+	var suit_count = {}
+	for card in hand:
+		if card.suit != Card.Suit.JOKER:
+			suit_count[card.suit] = suit_count.get(card.suit, 0) + 1
+	
+	var max_count = 0
+	var most_common = Card.Suit.SPADE
+	for suit in suit_count.keys():
+		if suit_count[suit] > max_count:
+			max_count = suit_count[suit]
+			most_common = suit
+	
+	return most_common
+
+# 关羽技能：青龙破阵
+# 被动：对子可组成4张炸弹压制顺子/钢板
+# 主动：将1张单牌改为10/J/Q/K/A
+func guan_yu_passive_check(hand: Array[Card], last_pattern: CardPattern) -> Array[Card]:
+	if passive_triggered:
+		return []
+	
+	# 检查对方是否出了顺子或钢板
+	if last_pattern.type != CardPattern.PatternType.STRAIGHT and last_pattern.type != CardPattern.PatternType.STEEL_PLATE:
+		return []
+	
+	# 统计对子
+	var rank_count = {}
+	for card in hand:
+		rank_count[card.rank] = rank_count.get(card.rank, 0) + 1
+	
+	# 找到有2对的牌（可以组成4张）
+	for rank in rank_count.keys():
+		if rank_count[rank] >= 4:
+			# 找到这4张牌
+			var bomb_cards: Array[Card] = []
+			for card in hand:
+				if card.rank == rank:
+					bomb_cards.append(card)
+					if bomb_cards.size() == 4:
+						break
+			
+			passive_triggered = true
+			return bomb_cards
+	
+	return []
+
+func guan_yu_active_skill(_hand: Array[Card], target_card: Card) -> bool:
+	if not can_use_skill():
+		return false
+	
+	use_skill()
+	
+	# 将目标牌改为10-A之间的任意牌
+	# 简化：改为Jack
+	target_card.rank = Card.Rank.JACK
+	return true
+
+# 张飞技能：咆哮速出
+# 手牌≤5张时，将连贯单牌组成5张顺子
+func zhang_fei_skill(hand: Array[Card]) -> Array[Card]:
+	if not can_use_skill():
+		return []
+	
+	if hand.size() > 5:
+		return []
+	
+	use_skill()
+	
+	# 寻找3张连贯单牌
+	var consecutive_cards = find_consecutive_cards(hand, 3)
+	if consecutive_cards.is_empty():
+		return []
+	
+	# 将剩余牌改为延伸数
+	var result: Array[Card] = []
+	result.append_array(consecutive_cards)
+	
+	# 简化处理：直接返回找到的连续牌
+	return result
+
+# 寻找连续的牌
+func find_consecutive_cards(hand: Array[Card], count: int) -> Array[Card]:
+	var sorted_hand = hand.duplicate()
+	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
+	
+	for i in range(sorted_hand.size() - count + 1):
+		var consecutive = true
+		for j in range(1, count):
+			if sorted_hand[i + j].rank != sorted_hand[i + j - 1].rank + 1:
+				consecutive = false
+				break
+		
+		if consecutive:
+			var result: Array[Card] = []
+			for j in range(count):
+				result.append(sorted_hand[i + j])
+			return result
+	
+	return []
+
+# 诸葛亮技能：锦囊妙计
+# 被动：查看牌堆顶3张牌
+# 主动：调整1张牌为顺子缺位数
+func zhuge_liang_peek(deck: Array[Card]) -> Array[Card]:
+	var peek_cards: Array[Card] = []
+	var peek_count = min(3, deck.size())
+	for i in range(peek_count):
+		peek_cards.append(deck[deck.size() - 1 - i])
+	return peek_cards
+
+func zhuge_liang_active_skill(_hand: Array[Card], target_card: Card, new_rank: Card.Rank) -> bool:
+	if not can_use_skill():
+		return false
+	
+	use_skill()
+	
+	target_card.rank = new_rank
+	return true
+
+# 曹操技能：唯才是举
+# 被动：检测顺子潜力牌并标记
+# 主动：选3张连贯数字牌，摸2张牌组成顺子
+func cao_cao_detect_potential(hand: Array[Card]) -> Dictionary:
+	var potential = {
+		"has_potential": false,
+		"missing_rank": 0,
+		"key_card": null
+	}
+	
+	# 检测是否有3、4、6、7这样的牌（缺5）
+	var ranks = []
+	for card in hand:
+		if not ranks.has(card.rank):
+			ranks.append(card.rank)
+	
+	ranks.sort()
+	
+	# 寻找缺一张的连续序列
+	for i in range(ranks.size() - 2):
+		if ranks[i + 1] == ranks[i] + 2 and ranks[i + 2] == ranks[i] + 3:
+			# 找到了缺位
+			potential.has_potential = true
+			potential.missing_rank = ranks[i] + 1
+			break
+	
+	return potential
+
+func cao_cao_active_skill(_hand: Array[Card], consecutive_cards: Array[Card], deck: Array[Card]) -> Array[Card]:
+	if not can_use_skill():
+		return []
+	
+	if consecutive_cards.size() < 3:
+		return []
+	
+	use_skill()
+	
+	# 从牌堆摸2张牌
+	var drawn_cards: Array[Card] = []
+	if deck.size() >= 2:
+		drawn_cards.append(deck.pop_back())
+		drawn_cards.append(deck.pop_back())
+	
+	return drawn_cards
+
+# 孙权技能：江东稳固
+# 顺子被压制时，可调整1张牌反压制
+func sun_quan_skill(_hand: Array[Card], suppressed_straight: Array[Card], target_card: Card) -> bool:
+	if not can_use_skill():
+		return false
+	
+	use_skill()
+	
+	# 将目标牌改为延伸数
+	if suppressed_straight.size() > 0:
+		var min_rank = suppressed_straight[0].rank
+		var new_rank_value = min_rank - 1 if min_rank > Card.Rank.TWO else min_rank + suppressed_straight.size()
+		target_card.rank = new_rank_value as Card.Rank
+	
+	return true
+
+# 吕布技能：无双乱舞
+# 被动：3张相同数字视为临时炸弹，压制同花顺
+# 主动：将5张顺子中1张改为同数，组成临时炸弹
+func lv_bu_passive_check(hand: Array[Card], last_pattern: CardPattern) -> Array[Card]:
+	if passive_triggered:
+		return []
+	
+	# 检查对方是否出了同花顺
+	if last_pattern.type != CardPattern.PatternType.STRAIGHT_FLUSH:
+		return []
+	
+	# 统计每个数字的牌数
+	var rank_count = {}
+	for card in hand:
+		rank_count[card.rank] = rank_count.get(card.rank, 0) + 1
+	
+	# 找到3张相同数字的牌
+	for rank in rank_count.keys():
+		if rank_count[rank] >= 3:
+			var triple_cards: Array[Card] = []
+			for card in hand:
+				if card.rank == rank:
+					triple_cards.append(card)
+					if triple_cards.size() == 3:
+						break
+			
+			passive_triggered = true
+			return triple_cards
+	
+	return []
+
+func lv_bu_active_skill(straight_cards: Array[Card]) -> Array[Card]:
+	if not can_use_skill():
+		return []
+	
+	if straight_cards.size() != 5:
+		return []
+	
+	use_skill()
+	
+	# 将其中1张改为与另一张同数
+	# 简化：将最后一张改为与第一张同数
+	straight_cards[4].rank = straight_cards[0].rank
+	
+	return straight_cards
+

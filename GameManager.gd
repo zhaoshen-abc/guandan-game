@@ -2,55 +2,137 @@ extends Node
 
 enum GameState {
 	MENU,
+	GENERAL_SELECT,  # 武将选择
+	STAGE_SELECT,    # 关卡选择
 	PLAYING,
+	REWARD,          # 奖励结算
+	EVENT,           # 随机事件
 	GAME_OVER
 }
 
 var state: GameState = GameState.MENU
 var current_level: int = 2
 
+# 玩家相关
 var player_hand: Array[Card] = []
-var ai_hand: Array[Card] = []
-var ai_player: AIPlayer = AIPlayer.new()
-
-var last_pattern: CardPattern = CardPattern.new(CardPattern.PatternType.INVALID, [])
+var player_deck: Array[Card] = []  # 玩家的独立牌库（补充牌堆）
 var selected_cards: Array[Card] = []
+var current_general: General = null  # 当前武将
 
+# AI相关
+var ai_hand: Array[Card] = []
+var ai_deck: Array[Card] = []  # AI的独立牌库
+var ai_player: AIPlayer = null
+
+# 游戏流程相关
+var last_pattern: CardPattern = CardPattern.new(CardPattern.PatternType.INVALID, [])
 var current_turn: int = 0  # 0 = 玩家, 1 = AI
 var last_played_by: int = -1  # 上一次出牌的玩家
+var turn_count: int = 0  # 当前回合数
+
+# 关卡相关
+var current_chapter: Stage.Chapter = Stage.Chapter.YELLOW_TURBAN
+var current_stage: Stage = null
+var stage_history: Array[Stage] = []
+var stages_cleared: int = 0
+
+# 遗物系统
+var player_relics: Array[Relic] = []
+var max_relics: int = 6  # 最多携带6个遗物
+
+# 卡组调整系统
+var card_modifier: CardModification = CardModification.new()
+var pending_modifications: int = 0  # 待使用的调整次数
+
+# 随机事件
+var stages_since_last_event: int = 0
+
+# 解锁的武将
+var unlocked_generals: Array[General.GeneralType] = [General.GeneralType.LIU_BEI]  # 初始解锁刘备
+
+# 游戏数据统计
+var total_games_won: int = 0
+var total_straights_played: int = 0
+var straight_suppressed_count: int = 0  # 用顺子压制的次数
 
 signal game_started
 signal cards_dealt
 signal turn_changed(player_index: int)
 signal cards_played(player_index: int, cards: Array)
 signal game_over(winner: int)
+signal stage_completed(rewards: Dictionary)
+signal general_selected(general: General)
+signal relic_obtained(relic: Relic)
+signal event_triggered(event: RandomEvent)
+signal modification_available(mod_type: CardModification.ModificationType)
 
 func _ready():
-	ai_player.current_level = current_level
-	add_child(ai_player)
+	if ai_player == null:
+		ai_player = AIPlayer.new()
+		ai_player.current_level = current_level
+		add_child(ai_player)
+	
+	card_modifier = CardModification.new()
+	add_child(card_modifier)
+
+# 选择武将
+func select_general(general_type: General.GeneralType) -> void:
+	if not unlocked_generals.has(general_type):
+		push_error("武将未解锁：" + General.get_general_name(general_type))
+		return
+	
+	current_general = General.new(general_type)
+	general_selected.emit(current_general)
+	state = GameState.STAGE_SELECT
+
+# 选择关卡并开始游戏
+func select_stage(stage_type: Stage.StageType) -> void:
+	current_stage = Stage.new(stage_type, current_chapter, stages_cleared + 1)
+	start_game()
 
 # 开始游戏
 func start_game() -> void:
 	state = GameState.PLAYING
-	current_level = 2
+	turn_count = 0
 	
-	# 创建并洗牌
-	var deck = Deck.create_deck()
-	Deck.shuffle(deck)
+	# 创建独立牌库
+	var decks = Deck.create_independent_decks()
+	player_deck = decks["player_deck"]
+	ai_deck = decks["ai_deck"]
+	
+	# 调整炸弹生成概率
+	if current_stage:
+		Deck.adjust_bomb_probability(player_deck, current_stage.bomb_probability)
+		Deck.adjust_bomb_probability(ai_deck, current_stage.bomb_probability)
+	else:
+		Deck.adjust_bomb_probability(player_deck, 0.08)
+		Deck.adjust_bomb_probability(ai_deck, 0.08)
 	
 	# 发牌，每人27张
-	var hands = Deck.deal(deck, 2, 27)
-	player_hand = hands[0]
-	ai_hand = hands[1]
+	player_hand = Deck.deal_from_deck(player_deck, 27)
+	ai_hand = Deck.deal_from_deck(ai_deck, 27)
+	
+	# 应用遗物开局效果
+	apply_start_relics()
 	
 	# 排序
 	sort_player_hand()
 	ai_player.set_hand(ai_hand)
 	
+	# 重置武将技能
+	if current_general:
+		current_general.reset_per_game()
+	
 	# 重置游戏状态
 	last_pattern = CardPattern.new(CardPattern.PatternType.INVALID, [])
 	selected_cards.clear()
-	current_turn = 0  # 玩家先手
+	
+	# 随机决定先手（根据关卡设置或遗物）
+	if has_relic(Relic.RelicType.RED_HARE):
+		current_turn = 0  # 赤兔马：玩家先手
+	else:
+		current_turn = randi() % 2
+	
 	last_played_by = -1
 	
 	game_started.emit()
@@ -103,7 +185,21 @@ func player_play_cards() -> bool:
 	last_pattern = pattern
 	last_played_by = 0
 	cards_played.emit(0, selected_cards.duplicate())
+	
+	# 统计顺子
+	if pattern.type == CardPattern.PatternType.STRAIGHT or pattern.type == CardPattern.PatternType.STRAIGHT_FLUSH:
+		total_straights_played += 1
+		
+		# 应用顺子相关遗物效果
+		apply_straight_relics()
+	
 	selected_cards.clear()
+	turn_count += 1
+	
+	# 检查回合限制
+	if current_stage and current_stage.turn_limit > 0 and turn_count >= current_stage.turn_limit:
+		end_game(1)  # 超时，AI获胜
+		return true
 	
 	# 检查是否获胜
 	if player_hand.is_empty():
@@ -118,9 +214,21 @@ func player_play_cards() -> bool:
 func player_pass() -> void:
 	selected_cards.clear()
 	
+	# 应用过牌相关遗物效果
+	apply_pass_relics()
+	
 	# 如果上一次是自己出的牌，需要继续出
 	if last_played_by == 0:
 		return
+	
+	# 刘备技能：首次Pass自动触发仁德补牌
+	if current_general and current_general.general_type == General.GeneralType.LIU_BEI:
+		if not current_general.passive_triggered:
+			var drawn_cards = current_general.liu_bei_skill(player_hand, player_deck)
+			for card in drawn_cards:
+				player_hand.append(card)
+			current_general.passive_triggered = true
+			sort_player_hand()
 	
 	# 切换到AI回合
 	switch_turn()
@@ -147,6 +255,8 @@ func ai_play_turn() -> void:
 		ai_player.remove_cards(cards_to_play)
 		
 		cards_played.emit(1, cards_to_play)
+		
+		turn_count += 1
 		
 		# 检查AI是否获胜
 		if ai_player.hand.is_empty():
@@ -178,13 +288,174 @@ func switch_turn() -> void:
 # 结束游戏
 func end_game(winner: int) -> void:
 	state = GameState.GAME_OVER
+	
+	if winner == 0:
+		# 玩家获胜
+		total_games_won += 1
+		
+		# 武将获得经验
+		if current_general and current_stage:
+			current_general.add_experience(current_stage.rewards.get("experience", 10))
+		
+		# 进入奖励结算
+		state = GameState.REWARD
+		if current_stage:
+			stage_completed.emit(current_stage.rewards)
+	
 	game_over.emit(winner)
+
+# 处理关卡奖励
+func process_stage_rewards() -> void:
+	if not current_stage:
+		return
+	
+	var rewards = current_stage.rewards
+	
+	# 卡组调整次数
+	if rewards.has("card_modification"):
+		pending_modifications += rewards["card_modification"]
+		
+		var mod_type = CardModification.ModificationType.SINGLE
+		match current_stage.stage_type:
+			Stage.StageType.NORMAL:
+				mod_type = CardModification.ModificationType.SINGLE
+			Stage.StageType.ELITE:
+				mod_type = CardModification.ModificationType.COMBO
+			Stage.StageType.BOSS:
+				mod_type = CardModification.ModificationType.STRAIGHT_BOOST
+		
+		modification_available.emit(mod_type)
+	
+	# 遗物奖励
+	if rewards.has("relic"):
+		var relic_rarity = rewards["relic"] as Relic.Rarity
+		var new_relic = generate_random_relic(relic_rarity)
+		if new_relic and player_relics.size() < max_relics:
+			player_relics.append(new_relic)
+			relic_obtained.emit(new_relic)
+	
+	# 章节解锁
+	if rewards.has("chapter_unlock") and rewards["chapter_unlock"]:
+		unlock_next_chapter()
+	
+	# 检查是否触发随机事件
+	stages_since_last_event += 1
+	if stages_since_last_event >= 2:
+		trigger_random_event()
+		stages_since_last_event = 0
+	
+	stages_cleared += 1
+	stage_history.append(current_stage)
+
+# 生成随机遗物
+func generate_random_relic(rarity: Relic.Rarity) -> Relic:
+	var available_relics = []
+	
+	match rarity:
+		Relic.Rarity.WHITE:
+			available_relics = [Relic.RelicType.BRONZE_TOKEN, Relic.RelicType.CLOTH_WRISTBAND]
+		Relic.Rarity.BLUE:
+			available_relics = [Relic.RelicType.RED_HARE, Relic.RelicType.JIANGDONG_SHIP]
+		Relic.Rarity.PURPLE:
+			available_relics = [Relic.RelicType.ZHUGE_CROSSBOW, Relic.RelicType.WEI_KING_SEAL]
+		Relic.Rarity.GOLD:
+			available_relics = [Relic.RelicType.BAGUA_ARRAY, Relic.RelicType.BRONZE_SPARROW]
+	
+	if available_relics.is_empty():
+		return null
+	
+	var random_type = available_relics[randi() % available_relics.size()]
+	return Relic.new(random_type)
+
+# 触发随机事件
+func trigger_random_event() -> void:
+	var event = RandomEvent.get_random_event()
+	state = GameState.EVENT
+	event_triggered.emit(event)
+
+# 应用开局遗物效果
+func apply_start_relics() -> void:
+	var game_state = {
+		"player_hand": player_hand,
+		"player_deck": player_deck,
+		"ai_hand": ai_hand,
+		"ai_deck": ai_deck
+	}
+	
+	for relic in player_relics:
+		relic.reset_per_game()
+		relic.apply_start_effect(game_state)
+
+# 应用过牌遗物效果
+func apply_pass_relics() -> void:
+	var game_state = {
+		"player_hand": player_hand,
+		"player_deck": player_deck
+	}
+	
+	for relic in player_relics:
+		relic.apply_pass_effect(game_state)
+
+# 应用顺子遗物效果
+func apply_straight_relics() -> void:
+	var game_state = {
+		"ai_suppressed": false
+	}
+	
+	for relic in player_relics:
+		relic.apply_straight_effect(game_state)
+
+# 检查是否拥有特定遗物
+func has_relic(relic_type: Relic.RelicType) -> bool:
+	for relic in player_relics:
+		if relic.relic_type == relic_type:
+			return true
+	return false
+
+# 解锁下一章节
+func unlock_next_chapter() -> void:
+	match current_chapter:
+		Stage.Chapter.YELLOW_TURBAN:
+			current_chapter = Stage.Chapter.GUANDU
+			# 解锁关羽
+			if not unlocked_generals.has(General.GeneralType.GUAN_YU):
+				unlocked_generals.append(General.GeneralType.GUAN_YU)
+		Stage.Chapter.GUANDU:
+			current_chapter = Stage.Chapter.CHIBI
+			# 解锁张飞
+			if not unlocked_generals.has(General.GeneralType.ZHANG_FEI):
+				unlocked_generals.append(General.GeneralType.ZHANG_FEI)
+		Stage.Chapter.CHIBI:
+			# 解锁诸葛亮、曹操、孙权
+			if not unlocked_generals.has(General.GeneralType.ZHUGE_LIANG):
+				unlocked_generals.append(General.GeneralType.ZHUGE_LIANG)
+			if not unlocked_generals.has(General.GeneralType.CAO_CAO):
+				unlocked_generals.append(General.GeneralType.CAO_CAO)
+			if not unlocked_generals.has(General.GeneralType.SUN_QUAN):
+				unlocked_generals.append(General.GeneralType.SUN_QUAN)
+
+# 检查是否解锁吕布（隐藏武将）
+func check_lv_bu_unlock() -> void:
+	# 完成隐藏任务：用顺子压制10次同花顺
+	if straight_suppressed_count >= 10:
+		if not unlocked_generals.has(General.GeneralType.LV_BU):
+			unlocked_generals.append(General.GeneralType.LV_BU)
 
 # 重新开始游戏
 func restart_game() -> void:
-	start_game()
+	if current_stage:
+		start_game()
+	else:
+		state = GameState.STAGE_SELECT
 
 # 退出游戏
 func quit_game() -> void:
 	get_tree().quit()
 
+# 返回主菜单
+func return_to_menu() -> void:
+	state = GameState.MENU
+	current_stage = null
+	player_hand.clear()
+	ai_hand.clear()
+	selected_cards.clear()
