@@ -1,6 +1,6 @@
 # 安卓导出指南
 
-本指南将帮助你将《我在地府打掼蛋》游戏导出为安卓APK文件。
+本指南将帮助你将《三国斗地主》游戏导出为安卓APK文件。
 
 ## 前置要求
 
@@ -46,7 +46,7 @@
    - 你会看到已经配置好的 "Android" 预设
 
 3. **配置导出选项**（可选）
-   - **应用名称**: 默认为 "我在地府打掼蛋"
+   - **应用名称**: 默认为 "三国斗地主"
    - **包名**: `com.guandan.underworld`
    - **版本号**: 1.0.0
    - **版本代码**: 1
@@ -63,7 +63,7 @@
 
 5. **导出 APK**
    - 点击 **导出项目**
-   - 选择保存位置（默认为 `build/我在地府打掼蛋.apk`）
+   - 选择保存位置（默认为 `build/三国斗地主.apk`）
    - 点击 **保存**
    - 等待导出完成
 
@@ -73,10 +73,10 @@
 
 ```bash
 # Windows
-godot --headless --export-debug "Android" "build/我在地府打掼蛋.apk"
+godot --headless --export-debug "Android" "build/三国斗地主.apk"
 
 # 或者导出 Release 版本
-godot --headless --export-release "Android" "build/我在地府打掼蛋.apk"
+godot --headless --export-release "Android" "build/三国斗地主.apk"
 ```
 
 ## 安装到安卓设备
@@ -95,7 +95,7 @@ godot --headless --export-release "Android" "build/我在地府打掼蛋.apk"
    - 用 USB 线连接设备到电脑
    - 在电脑上运行：
      ```bash
-     adb install build/我在地府打掼蛋.apk
+     adb install build/三国斗地主.apk
      ```
 
 ### 直接安装 APK
