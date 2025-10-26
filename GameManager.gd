@@ -48,7 +48,15 @@ var pending_modifications: int = 0  # 待使用的调整次数
 var stages_since_last_event: int = 0
 
 # 解锁的武将
-var unlocked_generals: Array[General.GeneralType] = [General.GeneralType.LIU_BEI]  # 初始解锁刘备
+var unlocked_generals: Array[General.GeneralType] = [
+	General.GeneralType.LIU_BEI,
+	General.GeneralType.GUAN_YU,
+	General.GeneralType.ZHANG_FEI,
+	General.GeneralType.ZHUGE_LIANG,
+	General.GeneralType.CAO_CAO,
+	General.GeneralType.SUN_QUAN,
+	General.GeneralType.LV_BU
+]  # 初始解锁所有武将
 
 # 游戏数据统计
 var total_games_won: int = 0
