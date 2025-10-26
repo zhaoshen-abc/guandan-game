@@ -1,8 +1,7 @@
 extends Control
 
-const GeneralArtManager = preload("res://GeneralArtManager.gd")
-
 @onready var game_manager = $GameManager
+@onready var background_image = $BackgroundImage
 @onready var player_cards_container = $PlayerCardsContainer
 @onready var ai_cards_count_label = $AICardsCountLabel
 @onready var play_button = $PlayButton
@@ -53,6 +52,9 @@ func _ready():
 	
 	# 连接武将选择UI信号
 	general_select_ui.general_confirmed.connect(_on_general_confirmed)
+	
+	# 加载背景图
+	load_background_image()
 	
 	# 初始化UI
 	show_menu()
@@ -331,6 +333,10 @@ func _on_pass_button_pressed():
 	game_manager.player_pass()
 
 func _on_turn_changed(player_index: int):
+	# 检查游戏是否已结束
+	if game_manager.state == GameManager.GameState.GAME_OVER:
+		return
+	
 	if player_index == 0:
 		center_info_label.text = "你的回合"
 		play_button.disabled = false
@@ -341,7 +347,9 @@ func _on_turn_changed(player_index: int):
 		pass_button.disabled = true
 		# 延迟执行AI回合
 		await get_tree().create_timer(1.0).timeout
-		game_manager.ai_play_turn()
+		# 再次检查游戏状态（可能在等待期间结束了）
+		if game_manager.state != GameManager.GameState.GAME_OVER:
+			game_manager.ai_play_turn()
 
 func _on_cards_played(player_index: int, cards: Array):
 	var player_name = "玩家" if player_index == 0 else "AI"
@@ -395,7 +403,10 @@ func update_general_ui():
 	# 加载并显示武将插画
 	if general_portrait_small:
 		var portrait_texture = GeneralArtManager.get_general_portrait(general.general_type)
-		general_portrait_small.texture = portrait_texture
+		if portrait_texture:
+			general_portrait_small.texture = portrait_texture
+		else:
+			push_warning("Failed to load portrait for general: " + general.general_name)
 	
 	# 显示被动技能
 	var skills = get_general_skills_info(general.general_type)
@@ -555,3 +566,12 @@ func activate_lv_bu_skill():
 	if not result.is_empty():
 		center_info_label.text = "使用无双乱舞！将顺子改为临时炸弹"
 		game_manager.sort_player_hand()
+
+# 加载背景图
+func load_background_image():
+	if background_image:
+		var bg_texture = GeneralArtManager.get_background_image()
+		if bg_texture:
+			background_image.texture = bg_texture
+		else:
+			push_warning("Failed to load background image")

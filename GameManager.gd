@@ -276,11 +276,10 @@ func ai_play_turn() -> void:
 
 # AI过牌
 func ai_pass() -> void:
-	# 如果上一次是AI自己出的牌，需要继续出（不应该发生）
+	# 如果上一次是AI自己出的牌，清空牌型后切换回玩家（修复无限循环）
 	if last_played_by == 1:
 		last_pattern = CardPattern.new(CardPattern.PatternType.INVALID, [])
-		ai_play_turn()
-		return
+		# 不再递归调用，直接切换
 	
 	# 发出过牌信号
 	cards_played.emit(1, [])

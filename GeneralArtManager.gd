@@ -5,6 +5,7 @@ class_name GeneralArtManager
 # 负责加载和管理武将的美术资源
 
 const GENERALS_PATH = "res://resources/generals/"
+const BACKGROUNDS_PATH = "res://resources/backgrounds/"
 
 # 武将插画文件名映射
 const GENERAL_PORTRAITS = {
@@ -16,6 +17,12 @@ const GENERAL_PORTRAITS = {
 	General.GeneralType.SUN_QUAN: "sun_quan.png",
 	General.GeneralType.LV_BU: "lv_bu.png"
 }
+
+# 背景图文件名
+const BACKGROUND_FILES = [
+	"game_background.png",
+	"game_background.jpg"
+]
 
 # 缓存加载的纹理
 var cached_textures: Dictionary = {}
@@ -124,4 +131,90 @@ static func get_missing_portraits() -> Array:
 		if not portrait_exists(general_type):
 			missing.append(General.get_general_name(general_type))
 	return missing
+
+# ============ 背景图管理 ============
+
+# 静态背景图缓存
+static var _background_cache: Texture2D = null
+
+# 获取游戏背景图
+static func get_background_image() -> Texture2D:
+	# 检查缓存
+	if _background_cache:
+		return _background_cache
+	
+	# 尝试加载背景图
+	for filename in BACKGROUND_FILES:
+		var full_path = BACKGROUNDS_PATH + filename
+		if ResourceLoader.exists(full_path):
+			var texture = load(full_path) as Texture2D
+			if texture:
+				_background_cache = texture
+				return texture
+	
+	# 如果没有找到，返回默认背景
+	return _create_default_background()
+
+# 创建默认背景（桌面纹理效果）
+static func _create_default_background() -> Texture2D:
+	var image = Image.create(1920, 1080, false, Image.FORMAT_RGBA8)
+	
+	# 创建深绿色棋盘格背景（模拟扑克桌）
+	var color1 = Color(0.12, 0.35, 0.12)  # 深绿色
+	var color2 = Color(0.15, 0.40, 0.15)  # 稍亮的绿色
+	
+	var tile_size = 64
+	
+	for y in range(1080):
+		for x in range(1920):
+			var tile_x = int(x / float(tile_size))
+			var tile_y = int(y / float(tile_size))
+			var is_even = (tile_x + tile_y) % 2 == 0
+			
+			var color = color1 if is_even else color2
+			
+			# 添加一些噪点效果
+			var noise = randf() * 0.02 - 0.01
+			color = Color(
+				color.r + noise,
+				color.g + noise,
+				color.b + noise,
+				1.0
+			)
+			
+			image.set_pixel(x, y, color)
+	
+	# 添加中心高光效果
+	for y in range(1080):
+		for x in range(1920):
+			var center_x = 1920 / 2.0
+			var center_y = 1080 / 2.0
+			var dist = Vector2(x - center_x, y - center_y).length()
+			var max_dist = Vector2(center_x, center_y).length()
+			var brightness = 1.0 - (dist / max_dist) * 0.3
+			
+			var pixel = image.get_pixel(x, y)
+			pixel = Color(
+				pixel.r * brightness,
+				pixel.g * brightness,
+				pixel.b * brightness,
+				1.0
+			)
+			image.set_pixel(x, y, pixel)
+	
+	var texture = ImageTexture.create_from_image(image)
+	_background_cache = texture
+	return texture
+
+# 检查背景图是否存在
+static func background_exists() -> bool:
+	for filename in BACKGROUND_FILES:
+		var full_path = BACKGROUNDS_PATH + filename
+		if ResourceLoader.exists(full_path):
+			return true
+	return false
+
+# 清除背景缓存
+static func clear_background_cache():
+	_background_cache = null
 
