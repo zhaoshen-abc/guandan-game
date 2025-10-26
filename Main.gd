@@ -1,5 +1,7 @@
 extends Control
 
+const GeneralArtManager = preload("res://GeneralArtManager.gd")
+
 @onready var game_manager = $GameManager
 @onready var player_cards_container = $PlayerCardsContainer
 @onready var ai_cards_count_label = $AICardsCountLabel
@@ -19,6 +21,7 @@ extends Control
 
 # 武将技能UI
 @onready var general_info_panel = $GeneralInfoPanel
+@onready var general_portrait_small = $GeneralInfoPanel/VBoxContainer/GeneralPortraitSmall
 @onready var general_avatar_label = $GeneralInfoPanel/VBoxContainer/GeneralAvatarLabel
 @onready var passive_skill_label = $GeneralInfoPanel/VBoxContainer/PassiveSkillLabel
 @onready var active_skill_button = $GeneralInfoPanel/VBoxContainer/ActiveSkillButton
@@ -389,6 +392,11 @@ func update_general_ui():
 	var general = game_manager.current_general
 	general_avatar_label.text = general.general_name + " LV." + str(general.level)
 	
+	# 加载并显示武将插画
+	if general_portrait_small:
+		var portrait_texture = GeneralArtManager.get_general_portrait(general.general_type)
+		general_portrait_small.texture = portrait_texture
+	
 	# 显示被动技能
 	var skills = get_general_skills_info(general.general_type)
 	passive_skill_label.text = "【被动】" + skills["passive"]
@@ -547,4 +555,3 @@ func activate_lv_bu_skill():
 	if not result.is_empty():
 		center_info_label.text = "使用无双乱舞！将顺子改为临时炸弹"
 		game_manager.sort_player_hand()
-

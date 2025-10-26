@@ -1,5 +1,7 @@
 extends Control
 
+const GeneralArtManager = preload("res://GeneralArtManager.gd")
+
 signal general_confirmed(general_type: General.GeneralType)
 
 @onready var generals_container = $Panel/VBoxContainer/HBoxContainer/ScrollContainer/GeneralsContainer
@@ -7,6 +9,7 @@ signal general_confirmed(general_type: General.GeneralType)
 @onready var general_desc_label = $Panel/VBoxContainer/HBoxContainer/InfoPanel/GeneralDescLabel
 @onready var active_skill_label = $Panel/VBoxContainer/HBoxContainer/InfoPanel/ActiveSkillLabel
 @onready var passive_skill_label = $Panel/VBoxContainer/HBoxContainer/InfoPanel/PassiveSkillLabel
+@onready var general_portrait = $Panel/VBoxContainer/HBoxContainer/InfoPanel/GeneralPortrait
 @onready var confirm_button = $Panel/VBoxContainer/ButtonContainer/ConfirmButton
 @onready var back_button = $Panel/VBoxContainer/ButtonContainer/BackButton
 
@@ -83,6 +86,11 @@ func update_general_info(general_type: General.GeneralType):
 	var skills = get_general_skills(general_type)
 	active_skill_label.text = "【主动技能】\n" + skills["active"]
 	passive_skill_label.text = "【被动技能】\n" + skills["passive"]
+	
+	# 加载并显示武将插画
+	if general_portrait:
+		var portrait_texture = GeneralArtManager.get_general_portrait(general_type)
+		general_portrait.texture = portrait_texture
 
 # 获取武将技能描述
 func get_general_skills(general_type: General.GeneralType) -> Dictionary:
