@@ -530,8 +530,11 @@ func activate_sun_quan_skill():
 		return
 	
 	var target_card = game_manager.selected_cards[0]
-	if game_manager.current_general.sun_quan_skill(game_manager.player_hand, [], target_card):
-		center_info_label.text = "使用江东稳固！调整了一张牌"
+	# 简化：将目标牌改为King，这是常用的高牌
+	# 实际游戏中可以添加UI让玩家选择要改成什么点数
+	var new_rank = Card.Rank.KING
+	if game_manager.current_general.sun_quan_skill(game_manager.player_hand, target_card, new_rank):
+		center_info_label.text = "使用江东稳固！将一张牌调整为K"
 		game_manager.sort_player_hand()
 
 # 吕布技能

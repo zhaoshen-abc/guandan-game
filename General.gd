@@ -309,18 +309,15 @@ func cao_cao_active_skill(_hand: Array[Card], consecutive_cards: Array[Card], de
 	return drawn_cards
 
 # 孙权技能：江东稳固
-# 顺子被压制时，可调整1张牌反压制
-func sun_quan_skill(_hand: Array[Card], suppressed_straight: Array[Card], target_card: Card) -> bool:
+# 调整1张牌点数，帮助组成顺子或反压制
+func sun_quan_skill(_hand: Array[Card], target_card: Card, new_rank: Card.Rank) -> bool:
 	if not can_use_skill():
 		return false
 	
 	use_skill()
 	
-	# 将目标牌改为延伸数
-	if suppressed_straight.size() > 0:
-		var min_rank = suppressed_straight[0].rank
-		var new_rank_value = min_rank - 1 if min_rank > Card.Rank.TWO else min_rank + suppressed_straight.size()
-		target_card.rank = new_rank_value as Card.Rank
+	# 调整目标牌的点数
+	target_card.rank = new_rank
 	
 	return true
 
