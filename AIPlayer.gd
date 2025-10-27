@@ -235,9 +235,58 @@ func find_bigger_triple(last_pattern: CardPattern) -> Array[Card]:
 	return []
 
 # 找更大的三带二
-func find_bigger_triple_pair(_last_pattern: CardPattern) -> Array[Card]:
-	# 简化AI逻辑，三带二比较复杂，考虑是否用炸弹
-	if should_use_bomb(_last_pattern):
+func find_bigger_triple_pair(last_pattern: CardPattern) -> Array[Card]:
+	# 统计每个点数的牌数
+	var rank_groups = {}
+	for card in hand:
+		var r = card.rank
+		if not rank_groups.has(r):
+			rank_groups[r] = []
+		rank_groups[r].append(card)
+	
+	# 找所有的三张和对子
+	var triples = []  # 存储 [rank, [card1, card2, card3]]
+	var pairs = []    # 存储 [rank, [card1, card2]]
+	
+	for r in rank_groups.keys():
+		var group = rank_groups[r]
+		if group.size() >= 3:
+			triples.append([r, [group[0], group[1], group[2]]])
+			# 如果有5张，还可以再组一个对子
+			if group.size() >= 5:
+				pairs.append([r, [group[3], group[4]]])
+		elif group.size() >= 2:
+			pairs.append([r, [group[0], group[1]]])
+	
+	# 尝试组合三带二（从小到大尝试）
+	triples.sort_custom(func(a, b): return a[0] < b[0])
+	
+	for triple in triples:
+		var triple_rank = triple[0]
+		var triple_cards = triple[1]
+		
+		# 尝试找一个对子配对（不能是同一个点数）
+		for pair in pairs:
+			var pair_rank = pair[0]
+			var pair_cards = pair[1]
+			
+			# 对子和三张不能是同一个点数
+			if pair_rank == triple_rank:
+				continue
+			
+			# 组成三带二
+			var triple_pair_cards: Array[Card] = []
+			triple_pair_cards.append_array(triple_cards)
+			triple_pair_cards.append_array(pair_cards)
+			
+			var pattern = CardPattern.recognize(triple_pair_cards, current_level)
+			if CardPattern.can_beat(pattern, last_pattern, current_level):
+				# 评估是否值得出
+				if should_play_cards(triple_pair_cards, last_pattern):
+					return triple_pair_cards
+	
+	# 没找到合适的三带二，考虑是否用炸弹
+	if should_use_bomb(last_pattern):
 		return find_any_bomb()
 	return []
 
@@ -450,23 +499,41 @@ func should_play_card(card: Card, last_pattern: CardPattern) -> bool:
 	return should_play_cards([card], last_pattern)
 
 # 判断是否应该出这些牌
-func should_play_cards(cards: Array[Card], _last_pattern: CardPattern) -> bool:
+func should_play_cards(cards: Array[Card], last_pattern: CardPattern) -> bool:
 	# 如果手牌很少（<=5张），积极出牌
 	if hand.size() <= 5:
 		return true
 	
+	# 计算要出的牌中最大的牌
+	var max_rank = Card.Rank.TWO
+	for card in cards:
+		if card.rank > max_rank:
+			max_rank = card.rank
+	
+	# 如果能打过对方，且不是特别大的牌（2/小王/大王），就出
+	# 这样可以避免AI过于保守
+	if last_pattern.type != CardPattern.PatternType.INVALID:
+		# 如果对方的牌也很大（>=Q），那我们可以稍微放宽限制
+		var opponent_max_rank = Card.Rank.TWO
+		for card in last_pattern.cards:
+			if card.rank > opponent_max_rank:
+				opponent_max_rank = card.rank
+		
+		# 如果对方出了Q或以上的牌，我们可以出A来压制
+		if opponent_max_rank >= Card.Rank.QUEEN:
+			if max_rank <= Card.Rank.ACE:
+				return true
+	
 	# 如果手牌很多（>=20张），保守一些
 	if hand.size() >= 20:
 		# 只出小于K的牌
-		for card in cards:
-			if card.rank >= Card.Rank.KING:
-				return false
+		if max_rank >= Card.Rank.KING:
+			return false
 		return true
 	
-	# 中等手牌数量（6-19张），只拒绝特别大的牌（A及以上）
-	for card in cards:
-		if card.rank >= Card.Rank.ACE:
-			return false
+	# 中等手牌数量（6-19张），只拒绝特别大的牌（2及以上）
+	if max_rank >= Card.Rank.TWO:
+		return false
 	
 	return true
 
