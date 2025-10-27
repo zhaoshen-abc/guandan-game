@@ -372,17 +372,14 @@ func process_stage_rewards() -> void:
 	
 	var rewards = current_stage.rewards
 	
-	# 卡组调整次数
+	# 卡组调整次数（按照design2，统一为SINGLE类型）
 	if rewards.has("card_modification"):
 		pending_modifications = rewards["card_modification"]
+		pending_modification_type = CardModification.ModificationType.SINGLE
 		
-		match current_stage.stage_type:
-			Stage.StageType.NORMAL:
-				pending_modification_type = CardModification.ModificationType.SINGLE
-			Stage.StageType.ELITE:
-				pending_modification_type = CardModification.ModificationType.COMBO
-			Stage.StageType.BOSS:
-				pending_modification_type = CardModification.ModificationType.STRAIGHT_BOOST
+		# 记忆碎片：额外1次调整机会
+		if has_relic(Relic.RelicType.MEMORY_FRAGMENT):
+			pending_modifications += 1
 		
 		modification_available.emit(pending_modification_type)
 	
@@ -413,7 +410,21 @@ func generate_random_relic(rarity: Relic.Rarity) -> Relic:
 	
 	match rarity:
 		Relic.Rarity.WHITE:
-			available_relics = [Relic.RelicType.BRONZE_TOKEN, Relic.RelicType.CLOTH_WRISTBAND]
+			# Design2新增的10种遗物 + 旧的白色遗物
+			available_relics = [
+				Relic.RelicType.BRONZE_TOKEN, 
+				Relic.RelicType.CLOTH_WRISTBAND,
+				Relic.RelicType.SUIT_CALIBRATOR,
+				Relic.RelicType.NUMBER_ADJUSTER,
+				Relic.RelicType.PERSPECTIVE_LENS,
+				Relic.RelicType.BOMB_AMPLIFIER,
+				Relic.RelicType.CARD_CONVERTER,
+				Relic.RelicType.STRAIGHT_CONNECTOR,
+				Relic.RelicType.SINGLE_ENHANCER,
+				Relic.RelicType.MEMORY_FRAGMENT,
+				Relic.RelicType.BOMB_DETECTOR,
+				Relic.RelicType.PATTERN_SOLIDIFIER
+			]
 		Relic.Rarity.BLUE:
 			available_relics = [Relic.RelicType.RED_HARE, Relic.RelicType.JIANGDONG_SHIP]
 		Relic.Rarity.PURPLE:
@@ -424,7 +435,21 @@ func generate_random_relic(rarity: Relic.Rarity) -> Relic:
 	if available_relics.is_empty():
 		return null
 	
-	var random_type = available_relics[randi() % available_relics.size()]
+	# 过滤掉已拥有的遗物（避免重复）
+	var owned_types = []
+	for relic in player_relics:
+		owned_types.append(relic.relic_type)
+	
+	var filtered_relics = []
+	for relic_type in available_relics:
+		if not owned_types.has(relic_type):
+			filtered_relics.append(relic_type)
+	
+	# 如果所有遗物都已拥有，返回null
+	if filtered_relics.is_empty():
+		return null
+	
+	var random_type = filtered_relics[randi() % filtered_relics.size()]
 	return Relic.new(random_type)
 
 # 触发随机事件
@@ -445,6 +470,10 @@ func apply_start_relics() -> void:
 	for relic in player_relics:
 		relic.reset_per_game()
 		relic.apply_start_effect(game_state)
+	
+	# 透视镜片：查看AI手牌中的1张关键牌
+	if has_relic(Relic.RelicType.PERSPECTIVE_LENS):
+		show_ai_key_card()
 
 # 应用过牌遗物效果
 func apply_pass_relics() -> void:
@@ -579,3 +608,80 @@ func reset_deck_config() -> void:
 		var suit = int(i / 13) % 4
 		player_deck_config[i] = {"rank": rank, "suit": suit}
 	save_deck_config()
+
+# ========== Design2新增遗物效果函数 ==========
+
+# 透视镜片：显示AI的一张关键牌
+func show_ai_key_card() -> void:
+	if ai_hand.is_empty():
+		return
+	
+	# 查找关键牌（优先级：炸弹 > A > K > Q > J）
+	var key_card: Card = null
+	
+	# 检查是否有炸弹
+	var rank_counts = {}
+	for card in ai_hand:
+		if not rank_counts.has(card.rank):
+			rank_counts[card.rank] = 0
+		rank_counts[card.rank] += 1
+	
+	# 找炸弹
+	for rank in rank_counts:
+		if rank_counts[rank] >= 4:
+			for card in ai_hand:
+				if card.rank == rank:
+					key_card = card
+					break
+			break
+	
+	# 如果没有炸弹，找最大的牌
+	if key_card == null:
+		for card in ai_hand:
+			if key_card == null or card.rank > key_card.rank:
+				key_card = card
+	
+	# TODO: 在UI上显示这张牌（可以通过信号传递）
+	print("[透视镜片] AI的关键牌: ", key_card.get_display_text())
+
+# 检查AI是否即将打出炸弹（炸弹预警器）
+func check_ai_bomb_warning() -> bool:
+	if not has_relic(Relic.RelicType.BOMB_DETECTOR):
+		return false
+	
+	if ai_hand.is_empty():
+		return false
+	
+	# 检查AI手牌中是否有炸弹
+	var rank_counts = {}
+	for card in ai_hand:
+		if not rank_counts.has(card.rank):
+			rank_counts[card.rank] = 0
+		rank_counts[card.rank] += 1
+	
+	for count in rank_counts.values():
+		if count >= 4:
+			# TODO: 在UI上显示警告
+			print("[炸弹预警器] 敌方有强力牌型准备！")
+			return true
+	
+	return false
+
+# 检查是否有遗物可以增强卡组调整
+func get_modification_bonus() -> Dictionary:
+	var bonus = {
+		"extra_suit_change": false,  # 花色校准器
+		"number_range": 1,           # 数字微调仪（默认±1，有遗物时±2）
+		"can_convert": false         # 废牌转换器
+	}
+	
+	if has_relic(Relic.RelicType.SUIT_CALIBRATOR):
+		bonus["extra_suit_change"] = true
+	
+	if has_relic(Relic.RelicType.NUMBER_ADJUSTER):
+		bonus["number_range"] = 2
+	
+	if has_relic(Relic.RelicType.CARD_CONVERTER):
+		bonus["can_convert"] = true
+	
+	return bonus

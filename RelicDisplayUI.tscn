@@ -1,0 +1,42 @@
+[gd_scene load_steps=2 format=3 uid="uid://bx7g8iai0j1k2"]
+
+[ext_resource type="Script" path="res://RelicDisplayUI.gd" id="1_abcde"]
+
+[node name="RelicDisplayUI" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 520.0
+offset_bottom = 100.0
+script = ExtResource("1_abcde")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="TooltipPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 100.0
+offset_top = 100.0
+offset_right = 350.0
+offset_bottom = 200.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="TooltipPanel"]
+layout_mode = 2
+
+[node name="NameLabel" type="Label" parent="TooltipPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "遗物名称"
+horizontal_alignment = 1
+
+[node name="DescriptionLabel" type="Label" parent="TooltipPanel/VBoxContainer"]
+layout_mode = 2
+text = "遗物描述"
+autowrap_mode = 3
+

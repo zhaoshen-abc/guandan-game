@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3 uid="uid://bqxwkxnhx5wwa"]
+[gd_scene load_steps=9 format=3 uid="uid://bqxwkxnhx5wwa"]
 
 [ext_resource type="Script" path="res://Main.gd" id="1_5r2vl"]
 [ext_resource type="Script" path="res://GameManager.gd" id="2_3xk7d"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://c5m7n8p9q0r1s" path="res://RewardUI.tscn" id="5_reward"]
 [ext_resource type="PackedScene" uid="uid://b2v3w4x5y6z7a" path="res://CardModificationUI.tscn" id="6_cardmod"]
 [ext_resource type="PackedScene" uid="uid://c3d4e5f6g7h8i" path="res://DeckPreviewUI.tscn" id="7_deckprev"]
+[ext_resource type="PackedScene" uid="uid://bx7g8h9i0j1k2" path="res://RelicDisplayUI.tscn" id="8_relicdisplay"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -253,6 +254,18 @@ visible = false
 [node name="CardModificationUI" parent="." instance=ExtResource("6_cardmod")]
 
 [node name="DeckPreviewUI" parent="." instance=ExtResource("7_deckprev")]
+
+[node name="RelicDisplayUI" parent="." instance=ExtResource("8_relicdisplay")]
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -540.0
+offset_top = 20.0
+offset_right = -20.0
+offset_bottom = 120.0
+grow_horizontal = 0
 
 [node name="GeneralInfoPanel" type="Panel" parent="."]
 layout_mode = 1

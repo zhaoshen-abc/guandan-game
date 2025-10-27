@@ -11,21 +11,27 @@ enum Rarity {
 
 # 遗物类型枚举
 enum RelicType {
-	# 白色遗物
+	# 旧遗物（保留）
 	BRONZE_TOKEN,        # 青铜令牌：多摸1张起始手牌
 	CLOTH_WRISTBAND,     # 粗布护腕：首次Pass不消耗补充牌堆
-	
-	# 蓝色遗物
 	RED_HARE,            # 赤兔马：出牌顺序提前1位
 	JIANGDONG_SHIP,      # 江东战船：顺子压制效果
-	
-	# 紫色遗物
 	ZHUGE_CROSSBOW,      # 诸葛连弩：顺子长度+1
 	WEI_KING_SEAL,       # 魏王印：额外触发1次武将技能
-	
-	# 金色遗物
 	BAGUA_ARRAY,         # 八卦阵：查看AI手牌关键牌
 	BRONZE_SPARROW,      # 铜雀台：复制AI顺子牌
+	
+	# Design2新增遗物（普通品质）
+	SUIT_CALIBRATOR,     # 花色校准器：额外调整1张牌的花色
+	NUMBER_ADJUSTER,     # 数字微调仪：数字可调整±2
+	PERSPECTIVE_LENS,    # 透视镜片：查看AI手牌1张关键牌
+	BOMB_AMPLIFIER,      # 炸弹增效符：炸弹得分翻倍
+	CARD_CONVERTER,      # 废牌转换器：转化为已有牌
+	STRAIGHT_CONNECTOR,  # 顺牌连接器：连接首尾顺子
+	SINGLE_ENHANCER,     # 单牌强化剂：J以上单牌压制力提升
+	MEMORY_FRAGMENT,     # 记忆碎片：额外1次调整机会
+	BOMB_DETECTOR,       # 炸弹预警器：AI炸弹提示
+	PATTERN_SOLIDIFIER,  # 牌型固化器：选定牌型优先级提升
 }
 
 var relic_type: RelicType
@@ -51,6 +57,12 @@ static func get_relic_rarity(type: RelicType) -> Rarity:
 			return Rarity.PURPLE
 		RelicType.BAGUA_ARRAY, RelicType.BRONZE_SPARROW:
 			return Rarity.GOLD
+		# Design2新增遗物都是普通品质（每局战斗后都获得）
+		RelicType.SUIT_CALIBRATOR, RelicType.NUMBER_ADJUSTER, RelicType.PERSPECTIVE_LENS, \
+		RelicType.BOMB_AMPLIFIER, RelicType.CARD_CONVERTER, RelicType.STRAIGHT_CONNECTOR, \
+		RelicType.SINGLE_ENHANCER, RelicType.MEMORY_FRAGMENT, RelicType.BOMB_DETECTOR, \
+		RelicType.PATTERN_SOLIDIFIER:
+			return Rarity.WHITE
 	return Rarity.WHITE
 
 # 获取遗物名称
@@ -72,6 +84,27 @@ static func get_relic_name(type: RelicType) -> String:
 			return "八卦阵"
 		RelicType.BRONZE_SPARROW:
 			return "铜雀台"
+		# Design2新增遗物
+		RelicType.SUIT_CALIBRATOR:
+			return "花色校准器"
+		RelicType.NUMBER_ADJUSTER:
+			return "数字微调仪"
+		RelicType.PERSPECTIVE_LENS:
+			return "透视镜片"
+		RelicType.BOMB_AMPLIFIER:
+			return "炸弹增效符"
+		RelicType.CARD_CONVERTER:
+			return "废牌转换器"
+		RelicType.STRAIGHT_CONNECTOR:
+			return "顺牌连接器"
+		RelicType.SINGLE_ENHANCER:
+			return "单牌强化剂"
+		RelicType.MEMORY_FRAGMENT:
+			return "记忆碎片"
+		RelicType.BOMB_DETECTOR:
+			return "炸弹预警器"
+		RelicType.PATTERN_SOLIDIFIER:
+			return "牌型固化器"
 	return ""
 
 # 获取遗物描述
@@ -93,6 +126,27 @@ static func get_relic_description(type: RelicType) -> String:
 			return "查看AI手牌中1张顺子关键牌"
 		RelicType.BRONZE_SPARROW:
 			return "每局可复制1张AI打出的顺子牌，加入自身手牌组新顺子"
+		# Design2新增遗物
+		RelicType.SUIT_CALIBRATOR:
+			return "使用卡组调整功能时，可额外选择1张卡牌仅修改其花色（不占用原调整次数）"
+		RelicType.NUMBER_ADJUSTER:
+			return "进行卡牌数字调整时，允许将目标卡牌的数字向上或向下变更2点（例如梅花3→梅花5）"
+		RelicType.PERSPECTIVE_LENS:
+			return "每局战斗开始前，可查看AI对手初始手牌中的1张关键卡牌（如炸弹、大牌单张）"
+		RelicType.BOMB_AMPLIFIER:
+			return "本局战斗中，你打出的所有炸弹得分翻倍，快速拉开与AI的得分差距"
+		RelicType.CARD_CONVERTER:
+			return "卡组调整时，可选择将1张不想要的卡牌直接转化为当前卡组中已有的任意1张卡牌"
+		RelicType.STRAIGHT_CONNECTOR:
+			return "若手牌中有首尾相连的杂花顺（如45678和8910JQ），可将其视为一个完整顺子打出"
+		RelicType.SINGLE_ENHANCER:
+			return "手牌中所有J以上的高单牌，在单独打出时压制力提升（可优先于对手同数值单牌出牌）"
+		RelicType.MEMORY_FRAGMENT:
+			return "每局战斗结束后，额外获得1次卡组调整机会，可用于修改花色或数字"
+		RelicType.BOMB_DETECTOR:
+			return "当AI对手即将打出炸弹时，界面会弹出模糊提示（如\"敌方有强力牌型准备\"）"
+		RelicType.PATTERN_SOLIDIFIER:
+			return "选择1种核心牌型（如对子、顺子），本局战斗中该类型牌型的出牌优先级始终高于AI同类型牌型"
 	return ""
 
 # 重置每局状态
@@ -154,4 +208,46 @@ func can_peek_ai_hand() -> bool:
 # 检查是否可以复制AI顺子
 func can_copy_ai_straight() -> bool:
 	return relic_type == RelicType.BRONZE_SPARROW and not is_active
+
+# Design2新增遗物效果检查
+
+# 检查是否有花色校准器（卡组调整时额外调整1张花色）
+func has_suit_calibrator() -> bool:
+	return relic_type == RelicType.SUIT_CALIBRATOR
+
+# 检查是否有数字微调仪（数字可调整±2）
+func has_number_adjuster() -> bool:
+	return relic_type == RelicType.NUMBER_ADJUSTER
+
+# 检查是否有透视镜片（查看AI手牌）
+func has_perspective_lens() -> bool:
+	return relic_type == RelicType.PERSPECTIVE_LENS and not is_active
+
+# 检查是否有炸弹增效符（炸弹得分翻倍）
+func has_bomb_amplifier() -> bool:
+	return relic_type == RelicType.BOMB_AMPLIFIER
+
+# 检查是否有废牌转换器（转化为已有牌）
+func has_card_converter() -> bool:
+	return relic_type == RelicType.CARD_CONVERTER
+
+# 检查是否有顺牌连接器（连接首尾顺子）
+func has_straight_connector() -> bool:
+	return relic_type == RelicType.STRAIGHT_CONNECTOR
+
+# 检查是否有单牌强化剂（J以上单牌压制力提升）
+func has_single_enhancer() -> bool:
+	return relic_type == RelicType.SINGLE_ENHANCER
+
+# 检查是否有记忆碎片（额外1次调整机会）
+func has_memory_fragment() -> bool:
+	return relic_type == RelicType.MEMORY_FRAGMENT
+
+# 检查是否有炸弹预警器（AI炸弹提示）
+func has_bomb_detector() -> bool:
+	return relic_type == RelicType.BOMB_DETECTOR
+
+# 检查是否有牌型固化器（选定牌型优先级提升）
+func has_pattern_solidifier() -> bool:
+	return relic_type == RelicType.PATTERN_SOLIDIFIER
 

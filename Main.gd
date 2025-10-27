@@ -32,6 +32,9 @@ extends Control
 # 卡组预览UI  
 @onready var deck_preview_ui = $DeckPreviewUI
 
+# 遗物显示UI
+@onready var relic_display_ui = $RelicDisplayUI
+
 # 武将技能UI
 @onready var general_info_panel = $GeneralInfoPanel
 @onready var general_portrait_small = $GeneralInfoPanel/VBoxContainer/GeneralPortraitSmall
@@ -87,11 +90,18 @@ func _ready():
 	# 连接卡组预览UI信号
 	deck_preview_ui.closed.connect(_on_deck_preview_closed)
 	
+	# 连接遗物获得信号
+	game_manager.relic_obtained.connect(_on_relic_obtained)
+	
 	# 加载背景图
 	load_background_image()
 	
 	# 初始化UI
 	show_menu()
+	
+	# 初始化遗物UI
+	if relic_display_ui:
+		relic_display_ui.update_relics(game_manager.player_relics)
 
 func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
@@ -218,9 +228,13 @@ func show_stage_select():
 	general_select_ui.visible = false
 	stage_select_ui.visible = true
 	general_info_panel.visible = false
+	relic_display_ui.visible = true
 	
 	# 设置关卡数据
 	stage_select_ui.setup(game_manager.stage_manager)
+	
+	# 更新遗物UI
+	update_relic_ui()
 
 func show_game():
 	start_button.visible = false
@@ -238,9 +252,13 @@ func show_game():
 	general_info_panel.visible = true
 	ai_cards_container.visible = false
 	debug_show_ai_cards_button.visible = false
+	relic_display_ui.visible = true
 	
 	# 更新武将技能UI
 	update_general_ui()
+	
+	# 更新遗物UI
+	update_relic_ui()
 
 func _on_start_button_pressed():
 	# 显示武将选择界面
@@ -733,3 +751,14 @@ func load_background_image():
 			background_image.texture = bg_texture
 		else:
 			push_warning("Failed to load background image")
+
+# 更新遗物UI
+func update_relic_ui():
+	if relic_display_ui:
+		relic_display_ui.update_relics(game_manager.player_relics)
+
+# 获得遗物时
+func _on_relic_obtained(relic: Relic):
+	if relic_display_ui:
+		relic_display_ui.update_relics(game_manager.player_relics)
+		center_info_label.text = "获得遗物: " + relic.relic_name

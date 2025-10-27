@@ -56,7 +56,7 @@ func setup_normal_stage():
 	rewards = {
 		"card_modification": 1,  # 1次单牌调整
 		"experience": 10,
-		"relic": null
+		"relic": Relic.Rarity.WHITE  # 每局固定获得1个遗物（普通品质）
 	}
 
 # 设置精英关
@@ -69,9 +69,9 @@ func setup_elite_stage():
 	turn_limit = 30  # 30轮限制
 	
 	rewards = {
-		"card_modification": 2,  # 1次组合调整
+		"card_modification": 1,  # 按照design2：每关1次调整
 		"experience": 20,
-		"relic": Relic.Rarity.BLUE  # 蓝色遗物
+		"relic": Relic.Rarity.WHITE  # 每局固定获得1个遗物
 	}
 
 # 设置BOSS关
@@ -84,9 +84,9 @@ func setup_boss_stage():
 	turn_limit = 0
 	
 	rewards = {
-		"card_modification": 3,  # 1次顺子强化调整
+		"card_modification": 1,  # 按照design2：每关1次调整
 		"experience": 50,
-		"relic": Relic.Rarity.PURPLE,  # 紫色遗物
+		"relic": Relic.Rarity.WHITE,  # 每局固定获得1个遗物
 		"chapter_unlock": true  # 章节解锁道具
 	}
 
@@ -141,6 +141,8 @@ func get_rewards_description() -> String:
 	
 	if rewards.has("relic"):
 		match rewards["relic"]:
+			Relic.Rarity.WHITE:
+				desc += "奖励: 随机遗物 x1\n"
 			Relic.Rarity.BLUE:
 				desc += "奖励: 蓝色遗物\n"
 			Relic.Rarity.PURPLE:

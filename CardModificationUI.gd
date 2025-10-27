@@ -16,6 +16,7 @@ var deck_config: Dictionary = {}  # 卡组配置 {index: {rank, suit}}
 var selected_card_index: int = -1
 var modification_type: CardModification.ModificationType
 var remaining_modifications: int = 0
+var original_card_data: Dictionary = {}  # 记录原始卡牌数据用于单一维度验证
 
 func _ready():
 	apply_button.pressed.connect(_on_apply_pressed)
@@ -59,17 +60,9 @@ func show_modification(deck: Dictionary, mod_type: CardModification.Modification
 	modification_type = mod_type
 	remaining_modifications = count
 	
-	# 设置标题和描述
-	match mod_type:
-		CardModification.ModificationType.SINGLE:
-			title_label.text = "单牌调整"
-			description_label.text = "选择1张牌，可以改变其点数或花色"
-		CardModification.ModificationType.COMBO:
-			title_label.text = "组合调整"
-			description_label.text = "选择最多2张牌，统一点数或花色（不可改为同一点数）"
-		CardModification.ModificationType.STRAIGHT_BOOST:
-			title_label.text = "顺子强化调整"
-			description_label.text = "选择3张连贯的牌，自动补全为5张顺子"
+	# 设置标题和描述（按照design2的规则）
+	title_label.text = "卡组调整"
+	description_label.text = "选择1张牌，只能修改花色或数字中的一项（单一维度变更）\n例如：梅花3→黑桃3（仅改花色）或 梅花3→梅花4（仅改数字）"
 	
 	update_remaining_label()
 	display_deck()
@@ -128,6 +121,7 @@ func get_card_display_text(rank: int, suit: int) -> String:
 func _on_card_selected(index: int):
 	selected_card_index = index
 	var card_data = deck_config[index]
+	original_card_data = card_data.duplicate()  # 保存原始数据
 	selected_card_label.text = "已选择: " + get_card_display_text(card_data["rank"], card_data["suit"])
 	
 	# 设置当前点数和花色
@@ -155,6 +149,20 @@ func _on_apply_pressed():
 	
 	var new_rank = rank_selector.get_item_id(rank_selector.selected)
 	var new_suit = suit_selector.get_item_id(suit_selector.selected)
+	
+	# 检查单一维度变更规则
+	var rank_changed = (new_rank != original_card_data["rank"])
+	var suit_changed = (new_suit != original_card_data["suit"])
+	
+	# 如果花色和数字都改变了，或者都没改变，则不允许
+	if (rank_changed and suit_changed) or (not rank_changed and not suit_changed):
+		# 显示错误提示
+		selected_card_label.text = "❌ 只能修改花色或数字中的一项！"
+		selected_card_label.add_theme_color_override("font_color", Color.RED)
+		await get_tree().create_timer(1.5).timeout
+		selected_card_label.remove_theme_color_override("font_color")
+		selected_card_label.text = "已选择: " + get_card_display_text(original_card_data["rank"], original_card_data["suit"])
+		return
 	
 	# 应用调整
 	deck_config[selected_card_index] = {"rank": new_rank, "suit": new_suit}
