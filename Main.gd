@@ -283,6 +283,11 @@ func update_ai_cards():
 	var ai_hand = game_manager.ai_player.hand
 	var card_width = 80
 	var card_height = 100
+	var overlap = 25  # 重叠宽度，每张牌只露出25px
+	
+	# 计算总宽度和起始位置
+	var total_width = card_width + (ai_hand.size() - 1) * overlap
+	var start_x = (get_viewport_rect().size.x - total_width) / 2.0
 	
 	for i in range(ai_hand.size()):
 		var card = ai_hand[i]
@@ -290,6 +295,7 @@ func update_ai_cards():
 		btn.card = card
 		btn.custom_minimum_size = Vector2(card_width, card_height)
 		btn.size = Vector2(card_width, card_height)
+		btn.position = Vector2(start_x + i * overlap, 0)
 		
 		# 如果是调试模式，显示牌面；否则显示牌背
 		if debug_show_ai_cards:
