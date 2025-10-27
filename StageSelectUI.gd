@@ -2,12 +2,14 @@ extends Control
 
 signal stage_selected(stage: Stage)
 signal back_to_menu
+signal deck_preview_requested
 
 @onready var chapter_tabs = $VBoxContainer/ChapterTabs
 @onready var stage_grid = $VBoxContainer/ScrollContainer/StageGrid
 @onready var chapter_title = $VBoxContainer/ChapterTitle
 @onready var chapter_progress_label = $VBoxContainer/ChapterProgressLabel
 @onready var back_button = $BackButton
+@onready var deck_preview_button = $DeckPreviewButton
 
 var stage_manager: StageManager
 var current_chapter: Stage.Chapter = Stage.Chapter.YELLOW_TURBAN
@@ -15,6 +17,7 @@ var stage_buttons: Array = []
 
 func _ready():
 	back_button.pressed.connect(_on_back_button_pressed)
+	deck_preview_button.pressed.connect(_on_deck_preview_button_pressed)
 
 func setup(manager: StageManager):
 	stage_manager = manager
@@ -158,4 +161,8 @@ func _on_stage_selected(stage: Stage):
 # 返回按钮
 func _on_back_button_pressed():
 	back_to_menu.emit()
+
+# 卡组预览按钮
+func _on_deck_preview_button_pressed():
+	deck_preview_requested.emit()
 

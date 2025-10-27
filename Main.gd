@@ -26,6 +26,12 @@ extends Control
 # 奖励UI
 @onready var reward_ui = $RewardUI
 
+# 卡组调整UI
+@onready var card_modification_ui = $CardModificationUI
+
+# 卡组预览UI  
+@onready var deck_preview_ui = $DeckPreviewUI
+
 # 武将技能UI
 @onready var general_info_panel = $GeneralInfoPanel
 @onready var general_portrait_small = $GeneralInfoPanel/VBoxContainer/GeneralPortraitSmall
@@ -70,9 +76,16 @@ func _ready():
 	# 连接关卡选择UI信号
 	stage_select_ui.stage_selected.connect(_on_stage_selected)
 	stage_select_ui.back_to_menu.connect(_on_stage_select_back)
+	stage_select_ui.deck_preview_requested.connect(_on_deck_preview_requested)
 	
 	# 连接奖励UI信号
 	reward_ui.continue_pressed.connect(_on_reward_continue)
+	
+	# 连接卡组调整UI信号
+	card_modification_ui.modification_completed.connect(_on_modification_completed)
+	
+	# 连接卡组预览UI信号
+	deck_preview_ui.closed.connect(_on_deck_preview_closed)
 	
 	# 加载背景图
 	load_background_image()
@@ -505,8 +518,33 @@ func _on_stage_completed(_rewards: Dictionary):
 
 # 奖励界面继续按钮
 func _on_reward_continue():
+	# 检查是否有待使用的卡组调整
+	if game_manager.pending_modifications > 0:
+		# 显示卡组调整界面
+		card_modification_ui.show_modification(
+			game_manager.player_deck_config,
+			game_manager.pending_modification_type,
+			game_manager.pending_modifications
+		)
+	else:
+		# 直接返回关卡选择界面
+		show_stage_select()
+
+# 卡组调整完成
+func _on_modification_completed(new_config: Dictionary):
+	game_manager.update_player_deck_config(new_config)
+	game_manager.pending_modifications = 0
 	# 返回关卡选择界面
 	show_stage_select()
+
+# 卡组预览关闭
+func _on_deck_preview_closed():
+	# 不需要特殊处理，界面已经自动隐藏了
+	pass
+
+# 卡组预览请求
+func _on_deck_preview_requested():
+	deck_preview_ui.show_deck(game_manager.player_deck_config)
 
 # 武将选择后
 func _on_general_selected(_general: General):

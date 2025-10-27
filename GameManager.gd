@@ -44,6 +44,11 @@ var max_relics: int = 6  # 最多携带6个遗物
 # 卡组调整系统
 var card_modifier: CardModification = CardModification.new()
 var pending_modifications: int = 0  # 待使用的调整次数
+var pending_modification_type: CardModification.ModificationType = CardModification.ModificationType.SINGLE
+
+# 持久化卡组配置（记录所有调整）
+var player_deck_config: Dictionary = {}  # {index: {rank, suit}}
+var ai_deck_config: Dictionary = {}
 
 # 随机事件
 var stages_since_last_event: int = 0
@@ -88,6 +93,9 @@ func _ready():
 	stage_manager = StageManager.new()
 	add_child(stage_manager)
 	stage_manager.load_progress()
+	
+	# 初始化默认卡组配置
+	initialize_default_deck_config()
 
 # 选择武将
 func select_general(general_type: General.GeneralType) -> void:
@@ -119,6 +127,9 @@ func start_game() -> void:
 	var decks = Deck.create_independent_decks()
 	player_deck = decks["player_deck"]
 	ai_deck = decks["ai_deck"]
+	
+	# 应用玩家的卡组配置（之前调整的牌）
+	apply_deck_config(player_deck, player_deck_config)
 	
 	# 调整炸弹生成概率
 	if current_stage:
@@ -363,18 +374,17 @@ func process_stage_rewards() -> void:
 	
 	# 卡组调整次数
 	if rewards.has("card_modification"):
-		pending_modifications += rewards["card_modification"]
+		pending_modifications = rewards["card_modification"]
 		
-		var mod_type = CardModification.ModificationType.SINGLE
 		match current_stage.stage_type:
 			Stage.StageType.NORMAL:
-				mod_type = CardModification.ModificationType.SINGLE
+				pending_modification_type = CardModification.ModificationType.SINGLE
 			Stage.StageType.ELITE:
-				mod_type = CardModification.ModificationType.COMBO
+				pending_modification_type = CardModification.ModificationType.COMBO
 			Stage.StageType.BOSS:
-				mod_type = CardModification.ModificationType.STRAIGHT_BOOST
+				pending_modification_type = CardModification.ModificationType.STRAIGHT_BOOST
 		
-		modification_available.emit(mod_type)
+		modification_available.emit(pending_modification_type)
 	
 	# 遗物奖励
 	if rewards.has("relic"):
@@ -509,3 +519,63 @@ func return_to_menu() -> void:
 	player_hand.clear()
 	ai_hand.clear()
 	selected_cards.clear()
+
+# ========== 卡组配置系统 ==========
+
+# 初始化默认卡组配置
+func initialize_default_deck_config() -> void:
+	# 玩家默认卡组：2副标准扑克牌（108张）
+	for i in range(108):
+		var rank = (i % 13) + 2  # 2-14 (2到A)
+		var suit = int(i / 13) % 4  # 0-3 (4种花色)
+		player_deck_config[i] = {"rank": rank, "suit": suit}
+	
+	# AI使用默认配置（不需要调整）
+	ai_deck_config = player_deck_config.duplicate(true)
+	
+	# 尝试加载保存的配置
+	load_deck_config()
+
+# 应用卡组配置到实际牌堆
+func apply_deck_config(deck: Array[Card], config: Dictionary) -> void:
+	for i in range(min(deck.size(), 108)):
+		if config.has(i):
+			var card_data = config[i]
+			deck[i].rank = card_data["rank"]
+			deck[i].suit = card_data["suit"]
+
+# 更新玩家卡组配置
+func update_player_deck_config(new_config: Dictionary) -> void:
+	player_deck_config = new_config.duplicate(true)
+	save_deck_config()
+
+# 保存卡组配置
+func save_deck_config() -> void:
+	var save_data = {
+		"player_deck_config": player_deck_config
+	}
+	
+	var save_file = FileAccess.open("user://deck_config.save", FileAccess.WRITE)
+	if save_file:
+		save_file.store_var(save_data)
+		save_file.close()
+
+# 加载卡组配置
+func load_deck_config() -> void:
+	if not FileAccess.file_exists("user://deck_config.save"):
+		return
+	
+	var save_file = FileAccess.open("user://deck_config.save", FileAccess.READ)
+	if save_file:
+		var save_data = save_file.get_var()
+		if save_data.has("player_deck_config"):
+			player_deck_config = save_data["player_deck_config"]
+		save_file.close()
+
+# 重置卡组配置
+func reset_deck_config() -> void:
+	for i in range(108):
+		var rank = (i % 13) + 2
+		var suit = int(i / 13) % 4
+		player_deck_config[i] = {"rank": rank, "suit": suit}
+	save_deck_config()
