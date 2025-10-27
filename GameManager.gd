@@ -35,6 +35,7 @@ var current_chapter: Stage.Chapter = Stage.Chapter.YELLOW_TURBAN
 var current_stage: Stage = null
 var stage_history: Array[Stage] = []
 var stages_cleared: int = 0
+var stage_manager: StageManager = null
 
 # 遗物系统
 var player_relics: Array[Relic] = []
@@ -82,6 +83,11 @@ func _ready():
 	
 	card_modifier = CardModification.new()
 	add_child(card_modifier)
+	
+	# 初始化关卡管理器
+	stage_manager = StageManager.new()
+	add_child(stage_manager)
+	stage_manager.load_progress()
 
 # 选择武将
 func select_general(general_type: General.GeneralType) -> void:
@@ -94,6 +100,12 @@ func select_general(general_type: General.GeneralType) -> void:
 	state = GameState.STAGE_SELECT
 
 # 选择关卡并开始游戏
+func select_stage_by_object(stage: Stage) -> void:
+	current_stage = stage
+	current_chapter = stage.chapter
+	start_game()
+
+# 兼容旧接口（已弃用，使用select_stage_by_object）
 func select_stage(stage_type: Stage.StageType) -> void:
 	current_stage = Stage.new(stage_type, current_chapter, stages_cleared + 1)
 	start_game()
@@ -329,6 +341,12 @@ func end_game(winner: int) -> void:
 		# 武将获得经验
 		if current_general and current_stage:
 			current_general.add_experience(current_stage.rewards.get("experience", 10))
+		
+		# 标记关卡完成并保存进度
+		if current_stage and stage_manager:
+			stage_manager.mark_stage_completed(current_stage.chapter, current_stage.stage_number)
+			stage_manager.save_progress()
+			stages_cleared += 1
 		
 		# 进入奖励结算
 		if current_stage:

@@ -1,8 +1,10 @@
-[gd_scene load_steps=4 format=3 uid="uid://bqxwkxnhx5wwa"]
+[gd_scene load_steps=6 format=3 uid="uid://bqxwkxnhx5wwa"]
 
 [ext_resource type="Script" path="res://Main.gd" id="1_5r2vl"]
 [ext_resource type="Script" path="res://GameManager.gd" id="2_3xk7d"]
 [ext_resource type="PackedScene" uid="uid://cdcx5h4m3jxpw" path="res://GeneralSelectUI.tscn" id="3_general"]
+[ext_resource type="PackedScene" uid="uid://bkwt3y5h8m2pq" path="res://StageSelectUI.tscn" id="4_stage"]
+[ext_resource type="PackedScene" uid="uid://c5m7n8p9q0r1s" path="res://RewardUI.tscn" id="5_reward"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -240,6 +242,11 @@ text = "退出游戏"
 
 [node name="GeneralSelectUI" parent="." instance=ExtResource("3_general")]
 visible = false
+
+[node name="StageSelectUI" parent="." instance=ExtResource("4_stage")]
+visible = false
+
+[node name="RewardUI" parent="." instance=ExtResource("5_reward")]
 
 [node name="GeneralInfoPanel" type="Panel" parent="."]
 layout_mode = 1

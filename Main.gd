@@ -20,6 +20,12 @@ extends Control
 # 武将选择UI
 @onready var general_select_ui = $GeneralSelectUI
 
+# 关卡选择UI
+@onready var stage_select_ui = $StageSelectUI
+
+# 奖励UI
+@onready var reward_ui = $RewardUI
+
 # 武将技能UI
 @onready var general_info_panel = $GeneralInfoPanel
 @onready var general_portrait_small = $GeneralInfoPanel/VBoxContainer/GeneralPortraitSmall
@@ -47,6 +53,7 @@ func _ready():
 	game_manager.cards_played.connect(_on_cards_played)
 	game_manager.game_over.connect(_on_game_over)
 	game_manager.general_selected.connect(_on_general_selected)
+	game_manager.stage_completed.connect(_on_stage_completed)
 	
 	# 连接按钮信号
 	start_button.pressed.connect(_on_start_button_pressed)
@@ -59,6 +66,13 @@ func _ready():
 	
 	# 连接武将选择UI信号
 	general_select_ui.general_confirmed.connect(_on_general_confirmed)
+	
+	# 连接关卡选择UI信号
+	stage_select_ui.stage_selected.connect(_on_stage_selected)
+	stage_select_ui.back_to_menu.connect(_on_stage_select_back)
+	
+	# 连接奖励UI信号
+	reward_ui.continue_pressed.connect(_on_reward_continue)
 	
 	# 加载背景图
 	load_background_image()
@@ -158,6 +172,7 @@ func show_menu():
 	error_label.visible = false
 	game_over_panel.visible = false
 	general_select_ui.visible = false
+	stage_select_ui.visible = false
 	general_info_panel.visible = false
 
 func show_general_select():
@@ -171,10 +186,28 @@ func show_general_select():
 	error_label.visible = false
 	game_over_panel.visible = false
 	general_select_ui.visible = true
+	stage_select_ui.visible = false
 	general_info_panel.visible = false
 	
 	# 设置可用的武将
 	general_select_ui.setup_generals(game_manager.unlocked_generals)
+
+func show_stage_select():
+	start_button.visible = false
+	play_button.visible = false
+	pass_button.visible = false
+	player_cards_container.visible = false
+	ai_cards_count_label.visible = false
+	center_info_label.visible = false
+	last_played_label.visible = false
+	error_label.visible = false
+	game_over_panel.visible = false
+	general_select_ui.visible = false
+	stage_select_ui.visible = true
+	general_info_panel.visible = false
+	
+	# 设置关卡数据
+	stage_select_ui.setup(game_manager.stage_manager)
 
 func show_game():
 	start_button.visible = false
@@ -188,7 +221,10 @@ func show_game():
 	error_label.text = ""
 	game_over_panel.visible = false
 	general_select_ui.visible = false
+	stage_select_ui.visible = false
 	general_info_panel.visible = true
+	ai_cards_container.visible = false
+	debug_show_ai_cards_button.visible = false
 	
 	# 更新武将技能UI
 	update_general_ui()
@@ -429,23 +465,48 @@ func _on_cards_played(player_index: int, cards: Array):
 	update_ai_cards_count()
 
 func _on_game_over(winner: int):
-	game_over_panel.visible = true
 	if winner == 0:
-		winner_label.text = "恭喜！你赢了！"
+		# 玩家胜利，显示奖励界面（不显示game_over_panel）
+		if game_manager.current_stage:
+			reward_ui.show_rewards(game_manager.current_stage)
 	else:
+		# AI胜利，显示失败界面
+		game_over_panel.visible = true
 		winner_label.text = "AI获胜！再接再厉！"
 
 func _on_restart_button_pressed():
-	game_manager.restart_game()
+	# 返回关卡选择界面而不是直接重新开始
+	game_over_panel.visible = false
+	show_stage_select()
 
 func _on_quit_button_pressed():
-	game_manager.quit_game()
+	# 返回主菜单
+	game_over_panel.visible = false
+	show_menu()
 
 # 武将选择确认
 func _on_general_confirmed(general_type: General.GeneralType):
 	game_manager.select_general(general_type)
-	# 开始游戏
-	game_manager.start_game()
+	# 显示关卡选择界面
+	show_stage_select()
+
+# 关卡选择确认
+func _on_stage_selected(stage: Stage):
+	game_manager.select_stage_by_object(stage)
+
+# 关卡选择返回
+func _on_stage_select_back():
+	show_general_select()
+
+# 关卡完成
+func _on_stage_completed(_rewards: Dictionary):
+	# 这里可以处理奖励逻辑
+	pass
+
+# 奖励界面继续按钮
+func _on_reward_continue():
+	# 返回关卡选择界面
+	show_stage_select()
 
 # 武将选择后
 func _on_general_selected(_general: General):
