@@ -116,37 +116,37 @@ func get_general_skills(general_type: General.GeneralType) -> Dictionary:
 	match general_type:
 		General.GeneralType.LIU_BEI:
 			return {
-				"active": "仁德补牌：每局可使用1次，从牌堆摸2张牌。若连贯则统一花色；若不连贯则调整1张",
-				"passive": "首次过牌时自动触发仁德补牌"
+				"active": "仁德补牌：每局可使用1次，从牌堆摸2张牌。若连贯则统一花色；若不连贯则调整1张牌的点数",
+				"passive": "补牌技能容错性高，适合新手"
 			}
 		General.GeneralType.GUAN_YU:
 			return {
-				"active": "青龙破阵：将1张单牌改为10/J/Q/K/A",
+				"active": "青龙破阵：将1张单牌改为J（可增强顺子）",
 				"passive": "对方出顺子/钢板时，可用4张同点数牌组成炸弹压制"
 			}
 		General.GeneralType.ZHANG_FEI:
 			return {
-				"active": "咆哮速出：手牌≤5张时，将连贯单牌组成5张顺子",
+				"active": "咆哮速出：手牌≤5张时，帮助凑成顺子（寻找连贯牌）",
 				"passive": "无"
 			}
 		General.GeneralType.ZHUGE_LIANG:
 			return {
-				"active": "锦囊妙计：调整1张牌为顺子缺位数",
+				"active": "锦囊妙计：调整1张牌的点数（用于补全顺子）",
 				"passive": "可查看牌堆顶3张牌"
 			}
 		General.GeneralType.CAO_CAO:
 			return {
-				"active": "唯才是举：选3张连贯数字牌，摸2张牌组成顺子",
-				"passive": "自动检测顺子潜力牌并标记"
+				"active": "唯才是举：选3张连贯牌后，额外摸2张牌（用于凑顺子）",
+				"passive": "自动检测手牌中的顺子潜力"
 			}
 		General.GeneralType.SUN_QUAN:
 			return {
-				"active": "江东稳固：顺子被压制时，调整1张牌反压制",
+				"active": "江东稳固：调整1张牌的点数（可凑顺子或反压制）",
 				"passive": "无"
 			}
 		General.GeneralType.LV_BU:
 			return {
-				"active": "无双乱舞：将5张顺子中1张改为同数，组成临时炸弹",
+				"active": "无双乱舞：调整5张顺子中1张牌的点数（增强战术灵活性）",
 				"passive": "对方出同花顺时，3张相同数字视为临时炸弹压制"
 			}
 	

@@ -70,25 +70,29 @@ func play_first_turn() -> Array[Card]:
 	if hand.is_empty():
 		return []
 	
-	# 高难度AI会优先尝试打顺子
-	if difficulty >= 6:
-		var straight = try_find_straight()
+	# 新策略：优先出小牌，清理手牌
+	# 1. 优先出最小的对子（清理对子）
+	var smallest_pair = try_find_smallest_pair()
+	if not smallest_pair.is_empty():
+		return smallest_pair
+	
+	# 2. 如果手牌很少且有顺子，尝试打顺子快速出牌
+	if hand.size() <= 10 and difficulty >= 5:
+		var straight = try_find_smallest_straight()
 		if not straight.is_empty():
 			return straight
 	
-	# 中等难度AI会尝试打对子或三张
-	if difficulty >= 4:
-		var pair = try_find_smallest_pair()
-		if not pair.is_empty():
-			return pair
-	
-	# 低难度或没有其他选择时，打最小的单牌
+	# 3. 默认出最小的单牌
 	var smallest_card = hand[hand.size() - 1]
 	return [smallest_card]
 
-# 尝试找到顺子
+# 尝试找到顺子（优先找小的）
 func try_find_straight() -> Array[Card]:
-	# 寻找5张连续的单牌
+	return try_find_smallest_straight()
+
+# 尝试找到最小的顺子
+func try_find_smallest_straight() -> Array[Card]:
+	# 寻找5张连续的单牌，从小到大找
 	var sorted_hand = hand.duplicate()
 	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
 	
@@ -109,8 +113,9 @@ func try_find_straight() -> Array[Card]:
 
 # 尝试找到最小的对子
 func try_find_smallest_pair() -> Array[Card]:
-	for i in range(hand.size() - 1):
-		if hand[i].rank == hand[i + 1].rank:
+	# 从后往前找（后面是小牌）
+	for i in range(hand.size() - 2, -1, -1):
+		if i + 1 < hand.size() and hand[i].rank == hand[i + 1].rank:
 			return [hand[i], hand[i + 1]]
 	return []
 
@@ -188,68 +193,88 @@ func find_best_play(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的单牌
 func find_bigger_single(last_pattern: CardPattern) -> Array[Card]:
-	for card in hand:
+	# 从小到大遍历，优先出小牌
+	for i in range(hand.size() - 1, -1, -1):
+		var card = hand[i]
 		var pattern = CardPattern.recognize([card], current_level)
 		if CardPattern.can_beat(pattern, last_pattern, current_level):
-			return [card]
-	# 如果没有更大的单牌，尝试用炸弹
-	return find_any_bomb()
+			# 如果这张牌太大（如A以上），并且手牌还很多，考虑是否值得出
+			if should_play_card(card, last_pattern):
+				return [card]
+	# 如果没有合适的单牌，考虑是否用炸弹（只在必要时）
+	if should_use_bomb(last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的对子
 func find_bigger_pair(last_pattern: CardPattern) -> Array[Card]:
-	for i in range(hand.size() - 1):
-		if hand[i].rank == hand[i + 1].rank:
+	# 从小到大遍历，优先出小对子
+	for i in range(hand.size() - 2, -1, -1):
+		if i + 1 < hand.size() and hand[i].rank == hand[i + 1].rank:
 			var pattern = CardPattern.recognize([hand[i], hand[i + 1]], current_level)
 			if CardPattern.can_beat(pattern, last_pattern, current_level):
-				return [hand[i], hand[i + 1]]
-	return find_any_bomb()
+				# 检查是否值得出这对牌
+				if should_play_cards([hand[i], hand[i + 1]], last_pattern):
+					return [hand[i], hand[i + 1]]
+	# 考虑是否用炸弹
+	if should_use_bomb(last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的三张
 func find_bigger_triple(last_pattern: CardPattern) -> Array[Card]:
-	for i in range(hand.size() - 2):
-		if hand[i].rank == hand[i + 1].rank and hand[i + 1].rank == hand[i + 2].rank:
+	# 从小到大遍历，优先出小三张
+	for i in range(hand.size() - 3, -1, -1):
+		if i + 2 < hand.size() and hand[i].rank == hand[i + 1].rank and hand[i + 1].rank == hand[i + 2].rank:
 			var pattern = CardPattern.recognize([hand[i], hand[i + 1], hand[i + 2]], current_level)
 			if CardPattern.can_beat(pattern, last_pattern, current_level):
-				return [hand[i], hand[i + 1], hand[i + 2]]
-	return find_any_bomb()
+				if should_play_cards([hand[i], hand[i + 1], hand[i + 2]], last_pattern):
+					return [hand[i], hand[i + 1], hand[i + 2]]
+	if should_use_bomb(last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的三带二
 func find_bigger_triple_pair(_last_pattern: CardPattern) -> Array[Card]:
-	# 简化AI逻辑，直接尝试用炸弹
-	return find_any_bomb()
+	# 简化AI逻辑，三带二比较复杂，考虑是否用炸弹
+	if should_use_bomb(_last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的顺子
 func find_bigger_straight(last_pattern: CardPattern) -> Array[Card]:
-	# 高难度AI会尝试找更大的顺子
-	if difficulty >= 6:
-		var sorted_hand = hand.duplicate()
-		sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
+	var sorted_hand = hand.duplicate()
+	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
+	
+	# 尝试找5张连续的牌（从小到大找）
+	for i in range(sorted_hand.size() - 4):
+		var potential_straight: Array[Card] = []
+		var is_consecutive = true
 		
-		# 尝试找5张连续的牌
-		for i in range(sorted_hand.size() - 4):
-			var potential_straight: Array[Card] = []
-			var is_consecutive = true
+		for j in range(5):
+			if i + j >= sorted_hand.size():
+				is_consecutive = false
+				break
 			
-			for j in range(5):
-				if i + j >= sorted_hand.size():
-					is_consecutive = false
-					break
-				
-				if j == 0:
-					potential_straight.append(sorted_hand[i])
-				elif sorted_hand[i + j].rank == sorted_hand[i + j - 1].rank + 1:
-					potential_straight.append(sorted_hand[i + j])
-				else:
-					is_consecutive = false
-					break
-			
-			if is_consecutive and potential_straight.size() == 5:
-				var pattern = CardPattern.recognize(potential_straight, current_level)
-				if CardPattern.can_beat(pattern, last_pattern, current_level):
+			if j == 0:
+				potential_straight.append(sorted_hand[i])
+			elif sorted_hand[i + j].rank == sorted_hand[i + j - 1].rank + 1:
+				potential_straight.append(sorted_hand[i + j])
+			else:
+				is_consecutive = false
+				break
+		
+		if is_consecutive and potential_straight.size() == 5:
+			var pattern = CardPattern.recognize(potential_straight, current_level)
+			if CardPattern.can_beat(pattern, last_pattern, current_level):
+				# 评估是否值得出这个顺子
+				if should_play_cards(potential_straight, last_pattern):
 					return potential_straight
 	
-	# 没找到更大的顺子，尝试用炸弹
-	return find_any_bomb()
+	# 没找到合适的顺子，考虑是否用炸弹
+	if should_use_bomb(last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的连对
 func find_bigger_pair_straight(last_pattern: CardPattern) -> Array[Card]:
@@ -257,25 +282,24 @@ func find_bigger_pair_straight(last_pattern: CardPattern) -> Array[Card]:
 	if not can_use_triple_pair:
 		return find_any_bomb()
 	
-	# 高难度AI才会尝试寻找连对
-	if difficulty < 5:
-		return find_any_bomb()
+	# 寻找连续的对子（先整理手牌，从小到大）
+	var sorted_hand = hand.duplicate()
+	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
 	
-	# 寻找连续的对子
 	var pairs: Array = []  # 存储 [rank, card1, card2]
 	
 	var i = 0
-	while i < hand.size() - 1:
-		if hand[i].rank == hand[i + 1].rank:
-			pairs.append([hand[i].rank, hand[i], hand[i + 1]])
+	while i < sorted_hand.size() - 1:
+		if sorted_hand[i].rank == sorted_hand[i + 1].rank:
+			pairs.append([sorted_hand[i].rank, sorted_hand[i], sorted_hand[i + 1]])
 			i += 2
 		else:
 			i += 1
 	
 	# 需要的对子数量
-	var needed_pairs = int(last_pattern.length / 2)
+	var needed_pairs = int(last_pattern.length / 2.0)
 	
-	# 尝试找到连续的对子
+	# 尝试找到连续的对子（从小到大找）
 	for start_idx in range(pairs.size() - needed_pairs + 1):
 		var is_consecutive = true
 		for j in range(1, needed_pairs):
@@ -292,15 +316,22 @@ func find_bigger_pair_straight(last_pattern: CardPattern) -> Array[Card]:
 			
 			var pattern = CardPattern.recognize(pair_straight_cards, current_level)
 			if CardPattern.can_beat(pattern, last_pattern, current_level):
-				return pair_straight_cards
+				# 评估是否值得出
+				if should_play_cards(pair_straight_cards, last_pattern):
+					return pair_straight_cards
 	
-	return find_any_bomb()
+	# 没找到合适的连对，考虑是否用炸弹
+	if should_use_bomb(last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的钢板
 func find_bigger_steel_plate(last_pattern: CardPattern) -> Array[Card]:
 	# 检查AI是否可以使用钢板
 	if not can_use_steel_plate:
-		return find_any_bomb()
+		if should_use_bomb(last_pattern):
+			return find_any_bomb()
+		return []
 	
 	# 统计每个点数的牌数
 	var rank_groups = {}
@@ -316,10 +347,8 @@ func find_bigger_steel_plate(last_pattern: CardPattern) -> Array[Card]:
 		if rank_groups[r].size() >= 3:
 			ranks_with_3.append(r)
 	
-	# 按权重排序
-	ranks_with_3.sort_custom(func(a, b): 
-		return Card.new(Card.Suit.SPADE, a).get_weight(current_level) > Card.new(Card.Suit.SPADE, b).get_weight(current_level)
-	)
+	# 按点数从小到大排序（优先出小钢板）
+	ranks_with_3.sort_custom(func(a, b): return a < b)
 	
 	# 尝试找到连续的两个点数
 	for i in range(ranks_with_3.size() - 1):
@@ -340,10 +369,14 @@ func find_bigger_steel_plate(last_pattern: CardPattern) -> Array[Card]:
 			
 			var pattern = CardPattern.recognize(steel_cards, current_level)
 			if CardPattern.can_beat(pattern, last_pattern, current_level):
-				return steel_cards
+				# 评估是否值得出钢板
+				if should_play_cards(steel_cards, last_pattern):
+					return steel_cards
 	
-	# 如果没有更大的钢板，尝试用炸弹
-	return find_any_bomb()
+	# 如果没有合适的钢板，考虑是否用炸弹
+	if should_use_bomb(last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找更大的炸弹
 func find_bigger_bomb(last_pattern: CardPattern) -> Array[Card]:
@@ -354,7 +387,11 @@ func find_bigger_bomb(last_pattern: CardPattern) -> Array[Card]:
 			rank_groups[r] = []
 		rank_groups[r].append(card)
 	
-	for r in rank_groups.keys():
+	# 按点数从小到大排序，优先用小炸弹
+	var sorted_ranks = rank_groups.keys()
+	sorted_ranks.sort()
+	
+	for r in sorted_ranks:
 		var group = rank_groups[r]
 		if group.size() >= 4:
 			var bomb_cards: Array[Card] = []
@@ -369,8 +406,10 @@ func find_bigger_bomb(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的同花顺
 func find_bigger_straight_flush(_last_pattern: CardPattern) -> Array[Card]:
-	# 简化AI逻辑
-	return find_any_bomb()
+	# 简化AI逻辑，同花顺太难找，考虑是否用炸弹
+	if should_use_bomb(_last_pattern):
+		return find_any_bomb()
+	return []
 
 # 找任意炸弹（最小的）
 func find_any_bomb() -> Array[Card]:
@@ -403,4 +442,71 @@ func remove_cards(cards: Array[Card]) -> void:
 			if hand[i].rank == card.rank and hand[i].suit == card.suit:
 				hand.remove_at(i)
 				break
+
+# ========== 智能决策辅助函数 ==========
+
+# 判断是否应该出这张牌
+func should_play_card(card: Card, last_pattern: CardPattern) -> bool:
+	return should_play_cards([card], last_pattern)
+
+# 判断是否应该出这些牌
+func should_play_cards(cards: Array[Card], _last_pattern: CardPattern) -> bool:
+	# 如果手牌很少（<=5张），积极出牌
+	if hand.size() <= 5:
+		return true
+	
+	# 如果手牌很多（>=20张），保守一些
+	if hand.size() >= 20:
+		# 只出小于K的牌
+		for card in cards:
+			if card.rank >= Card.Rank.KING:
+				return false
+		return true
+	
+	# 中等手牌数量（6-19张），只拒绝特别大的牌（A及以上）
+	for card in cards:
+		if card.rank >= Card.Rank.ACE:
+			return false
+	
+	return true
+
+# 判断是否应该使用炸弹
+func should_use_bomb(_last_pattern: CardPattern) -> bool:
+	# 如果手牌很少（<=3张），可以用炸弹一举拿下
+	if hand.size() <= 3:
+		return true
+	
+	# 如果手牌较少（<=8张），可以考虑用炸弹
+	if hand.size() <= 8:
+		# 根据难度决定
+		return difficulty >= 5
+	
+	# 手牌多时，尽量不用炸弹
+	return false
+
+# 评估牌的价值（用于决策）
+func evaluate_card_value(card: Card) -> int:
+	# 基础价值根据点数
+	var base_value = int(card.rank)
+	
+	# 大小王价值最高
+	if card.rank == Card.Rank.BIG_JOKER:
+		return 100
+	if card.rank == Card.Rank.SMALL_JOKER:
+		return 90
+	
+	# A和2价值较高
+	if card.rank == Card.Rank.ACE:
+		return 80
+	if card.rank == Card.Rank.TWO:
+		return 75
+	
+	# K和Q价值中等偏高
+	if card.rank == Card.Rank.KING:
+		return 70
+	if card.rank == Card.Rank.QUEEN:
+		return 65
+	
+	# 其他牌按点数
+	return base_value * 5
 

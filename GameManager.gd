@@ -243,7 +243,17 @@ func player_pass() -> void:
 
 # AI出牌
 func ai_play_turn() -> void:
+	# 检查游戏状态
+	if state == GameState.GAME_OVER:
+		return
+	
 	if current_turn != 1:
+		return
+	
+	# 安全检查：AI手牌
+	if not ai_player or ai_player.hand.is_empty():
+		print("Warning: AI has no cards!")
+		end_game(0)  # 玩家获胜
 		return
 	
 	# 如果上一次是AI自己出的牌，清空last_pattern
@@ -265,6 +275,11 @@ func ai_play_turn() -> void:
 		cards_played.emit(1, cards_to_play)
 		
 		turn_count += 1
+		
+		# 检查回合限制
+		if current_stage and current_stage.turn_limit > 0 and turn_count >= current_stage.turn_limit:
+			end_game(1)  # 超时，AI获胜
+			return
 		
 		# 检查AI是否获胜
 		if ai_player.hand.is_empty():
@@ -289,12 +304,23 @@ func ai_pass() -> void:
 
 # 切换回合
 func switch_turn() -> void:
+	# 检查游戏是否已结束
+	if state == GameState.GAME_OVER:
+		return
+	
 	current_turn = 1 - current_turn
 	turn_changed.emit(current_turn)
 
 # 结束游戏
 func end_game(winner: int) -> void:
+	# 防止重复调用
+	if state == GameState.GAME_OVER:
+		return
+	
 	state = GameState.GAME_OVER
+	
+	print("Game Over! Winner: ", "Player" if winner == 0 else "AI")
+	print("Player hand: ", player_hand.size(), " AI hand: ", ai_player.hand.size() if ai_player else 0)
 	
 	if winner == 0:
 		# 玩家获胜
@@ -305,7 +331,6 @@ func end_game(winner: int) -> void:
 			current_general.add_experience(current_stage.rewards.get("experience", 10))
 		
 		# 进入奖励结算
-		state = GameState.REWARD
 		if current_stage:
 			stage_completed.emit(current_stage.rewards)
 	

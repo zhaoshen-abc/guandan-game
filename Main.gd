@@ -3,7 +3,9 @@ extends Control
 @onready var game_manager = $GameManager
 @onready var background_image = $BackgroundImage
 @onready var player_cards_container = $PlayerCardsContainer
+@onready var ai_cards_container = $AICardsContainer
 @onready var ai_cards_count_label = $AICardsCountLabel
+@onready var debug_show_ai_cards_button = $DebugShowAICardsButton
 @onready var play_button = $PlayButton
 @onready var pass_button = $PassButton
 @onready var start_button = $StartButton
@@ -27,6 +29,10 @@ extends Control
 @onready var skill_uses_label = $GeneralInfoPanel/VBoxContainer/SkillUsesLabel
 
 var card_buttons: Array[CardButton] = []
+var ai_card_buttons: Array[CardButton] = []
+
+# 调试模式：是否显示AI的牌面
+var debug_show_ai_cards: bool = false
 
 # 拖选相关变量
 var is_dragging: bool = false
@@ -49,6 +55,7 @@ func _ready():
 	restart_button.pressed.connect(_on_restart_button_pressed)
 	quit_button.pressed.connect(_on_quit_button_pressed)
 	active_skill_button.pressed.connect(_on_active_skill_pressed)
+	debug_show_ai_cards_button.pressed.connect(_on_debug_show_ai_cards_pressed)
 	
 	# 连接武将选择UI信号
 	general_select_ui.general_confirmed.connect(_on_general_confirmed)
@@ -195,7 +202,10 @@ func _on_game_started():
 	center_info_label.text = "游戏开始！"
 
 func _on_cards_dealt():
+	ai_cards_container.visible = true
+	debug_show_ai_cards_button.visible = true
 	update_player_cards()
+	update_ai_cards()
 	update_ai_cards_count()
 
 func update_player_cards():
@@ -261,6 +271,48 @@ func update_player_cards():
 
 func update_ai_cards_count():
 	ai_cards_count_label.text = "AI剩余牌数: " + str(game_manager.ai_player.hand.size())
+
+# 显示AI的牌
+func update_ai_cards():
+	# 清除旧的AI卡牌按钮
+	for btn in ai_card_buttons:
+		btn.queue_free()
+	ai_card_buttons.clear()
+	
+	# 创建AI的牌显示
+	var ai_hand = game_manager.ai_player.hand
+	var card_width = 80
+	var card_height = 100
+	
+	for i in range(ai_hand.size()):
+		var card = ai_hand[i]
+		var btn = CardButton.new()
+		btn.card = card
+		btn.custom_minimum_size = Vector2(card_width, card_height)
+		btn.size = Vector2(card_width, card_height)
+		
+		# 如果是调试模式，显示牌面；否则显示牌背
+		if debug_show_ai_cards:
+			btn.set_show_back(false)  # 显示牌面
+		else:
+			btn.set_show_back(true)  # 显示牌背
+		
+		btn.update_display()
+		
+		ai_cards_container.add_child(btn)
+		ai_card_buttons.append(btn)
+
+# 调试按钮：切换AI牌的显示
+func _on_debug_show_ai_cards_pressed():
+	debug_show_ai_cards = not debug_show_ai_cards
+	
+	if debug_show_ai_cards:
+		debug_show_ai_cards_button.text = "调试：隐藏AI牌"
+	else:
+		debug_show_ai_cards_button.text = "调试：显示AI牌"
+	
+	# 更新AI牌的显示
+	update_ai_cards()
 
 func _on_card_clicked(card: Card):
 	game_manager.toggle_card_selection(card)
@@ -334,7 +386,7 @@ func _on_pass_button_pressed():
 
 func _on_turn_changed(player_index: int):
 	# 检查游戏是否已结束
-	if game_manager.state == GameManager.GameState.GAME_OVER:
+	if game_manager.state == game_manager.GameState.GAME_OVER:
 		return
 	
 	if player_index == 0:
@@ -348,7 +400,7 @@ func _on_turn_changed(player_index: int):
 		# 延迟执行AI回合
 		await get_tree().create_timer(1.0).timeout
 		# 再次检查游戏状态（可能在等待期间结束了）
-		if game_manager.state != GameManager.GameState.GAME_OVER:
+		if game_manager.state != game_manager.GameState.GAME_OVER:
 			game_manager.ai_play_turn()
 
 func _on_cards_played(player_index: int, cards: Array):
@@ -367,7 +419,8 @@ func _on_cards_played(player_index: int, cards: Array):
 	if player_index == 0:
 		update_player_cards()
 	else:
-		update_ai_cards_count()
+		update_ai_cards()
+	update_ai_cards_count()
 
 func _on_game_over(winner: int):
 	game_over_panel.visible = true
@@ -425,7 +478,7 @@ func get_general_skills_info(general_type: General.GeneralType) -> Dictionary:
 		General.GeneralType.LIU_BEI:
 			return {
 				"active_name": "仁德补牌",
-				"passive": "首次过牌自动摸2张牌"
+				"passive": "补牌容错性高，适合新手"
 			}
 		General.GeneralType.GUAN_YU:
 			return {
@@ -445,7 +498,7 @@ func get_general_skills_info(general_type: General.GeneralType) -> Dictionary:
 		General.GeneralType.CAO_CAO:
 			return {
 				"active_name": "唯才是举",
-				"passive": "自动检测顺子潜力牌"
+				"passive": "自动检测顺子潜力"
 			}
 		General.GeneralType.SUN_QUAN:
 			return {

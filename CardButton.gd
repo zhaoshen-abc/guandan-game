@@ -4,6 +4,7 @@ class_name CardButton
 var card: Card
 var is_selected: bool = false
 var base_y: float = 0.0
+var show_back: bool = false  # 是否显示牌背
 
 signal card_clicked(card: Card)
 
@@ -31,6 +32,11 @@ func _draw() -> void:
 	if card == null:
 		return
 	
+	# 如果显示牌背
+	if show_back:
+		draw_card_back()
+		return
+	
 	# 绘制白色背景（扑克牌底）
 	draw_rect(Rect2(0, 0, CARD_WIDTH, CARD_HEIGHT), Color.WHITE)
 	
@@ -56,6 +62,23 @@ func _draw() -> void:
 	
 	# 绘制中间的大花色符号
 	draw_string(ThemeDB.fallback_font, Vector2(CARD_WIDTH / 2.0 - 12, CARD_HEIGHT / 2.0 + 12), suit_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 36, suit_color)
+
+# 绘制牌背
+func draw_card_back() -> void:
+	# 绘制深蓝色背景
+	draw_rect(Rect2(0, 0, CARD_WIDTH, CARD_HEIGHT), Color(0.1, 0.2, 0.4))
+	
+	# 绘制边框
+	draw_rect(Rect2(0, 0, CARD_WIDTH, CARD_HEIGHT), Color.BLACK, false, 2.0)
+	
+	# 绘制牌背图案（简单的斜纹）
+	var stripe_color = Color(0.2, 0.3, 0.5)
+	for i in range(0, int(CARD_WIDTH + CARD_HEIGHT), 10):
+		draw_line(Vector2(i, 0), Vector2(0, i), stripe_color, 2.0)
+		draw_line(Vector2(CARD_WIDTH, i), Vector2(i, CARD_HEIGHT), stripe_color, 2.0)
+	
+	# 绘制中心的牌背符号
+	draw_string(ThemeDB.fallback_font, Vector2(CARD_WIDTH / 2.0 - 15, CARD_HEIGHT / 2.0 + 10), "🂠", HORIZONTAL_ALIGNMENT_CENTER, -1, 42, Color.WHITE)
 
 func get_suit_color() -> Color:
 	match card.suit:
@@ -103,6 +126,10 @@ func get_rank_text() -> String:
 
 func set_selected(selected: bool) -> void:
 	is_selected = selected
+	queue_redraw()
+
+func set_show_back(is_back: bool) -> void:
+	show_back = is_back
 	queue_redraw()
 
 func _gui_input(event: InputEvent) -> void:
