@@ -213,6 +213,12 @@ func player_play_cards() -> bool:
 	for card in selected_cards:
 		player_hand.erase(card)
 	
+	# 计算并增加能量
+	if current_general:
+		var energy_gain = EnergyConfig.calculate_energy_gain(selected_cards, pattern.type)
+		current_general.add_energy(energy_gain)
+		print("[能量系统] 打出 ", pattern.type, " 获得能量: ", energy_gain, " 当前能量: ", current_general.current_energy, "/", current_general.max_energy)
+	
 	last_pattern = pattern
 	last_played_by = 0
 	cards_played.emit(0, selected_cards.duplicate())

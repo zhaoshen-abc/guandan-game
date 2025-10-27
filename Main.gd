@@ -42,6 +42,8 @@ extends Control
 @onready var passive_skill_label = $GeneralInfoPanel/VBoxContainer/PassiveSkillLabel
 @onready var active_skill_button = $GeneralInfoPanel/VBoxContainer/ActiveSkillButton
 @onready var skill_uses_label = $GeneralInfoPanel/VBoxContainer/SkillUsesLabel
+@onready var energy_bar = $GeneralInfoPanel/VBoxContainer/EnergyBar
+@onready var energy_label = $GeneralInfoPanel/VBoxContainer/EnergyLabel
 
 var card_buttons: Array[CardButton] = []
 var ai_card_buttons: Array[CardButton] = []
@@ -491,6 +493,8 @@ func _on_cards_played(player_index: int, cards: Array):
 	
 	if player_index == 0:
 		update_player_cards()
+		# 更新能量UI
+		update_general_ui()
 	else:
 		update_ai_cards()
 	update_ai_cards_count()
@@ -592,8 +596,23 @@ func update_general_ui():
 	active_skill_button.text = skills["active_name"]
 	active_skill_button.disabled = not general.can_use_skill()
 	
-	# 显示技能使用次数
-	skill_uses_label.text = "可用次数: " + str(general.skill_max_uses - general.skill_used_count) + "/" + str(general.skill_max_uses)
+	# 显示能量值和能量条
+	if energy_bar and energy_label:
+		var energy_percentage = general.get_energy_percentage()
+		energy_bar.value = energy_percentage
+		energy_label.text = "能量: %d/%d" % [general.current_energy, general.max_energy]
+		
+		# 根据能量值设置颜色
+		if general.can_use_skill():
+			energy_bar.modulate = Color(0, 1, 0)  # 绿色：可释放
+		elif energy_percentage >= 50:
+			energy_bar.modulate = Color(1, 1, 0)  # 黄色：充能中
+		else:
+			energy_bar.modulate = Color(1, 0, 0)  # 红色：能量不足
+	
+	# 显示技能消耗
+	var skill_cost = EnergyConfig.get_skill_cost(general.general_type)
+	skill_uses_label.text = "消耗: %d 能量" % skill_cost
 
 # 获取武将技能信息
 func get_general_skills_info(general_type: General.GeneralType) -> Dictionary:
@@ -642,7 +661,8 @@ func _on_active_skill_pressed():
 		return
 	
 	if not game_manager.current_general.can_use_skill():
-		error_label.text = "技能已用完！"
+		var skill_cost = EnergyConfig.get_skill_cost(game_manager.current_general.general_type)
+		error_label.text = "能量不足！需要 %d 能量" % skill_cost
 		return
 	
 	# 根据武将类型执行不同的技能
@@ -669,6 +689,10 @@ func _on_active_skill_pressed():
 
 # 刘备技能
 func activate_liu_bei_skill():
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
+		return
+	
 	var drawn_cards = game_manager.current_general.liu_bei_skill(game_manager.player_hand, game_manager.player_deck)
 	for card in drawn_cards:
 		game_manager.player_hand.append(card)
@@ -681,6 +705,10 @@ func activate_guan_yu_skill():
 		error_label.text = "请先选择一张要改变的牌！"
 		return
 	
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
+		return
+	
 	var target_card = game_manager.selected_cards[0]
 	if game_manager.current_general.guan_yu_active_skill(game_manager.player_hand, target_card):
 		center_info_label.text = "使用青龙破阵！将一张牌改为J"
@@ -688,6 +716,10 @@ func activate_guan_yu_skill():
 
 # 张飞技能
 func activate_zhang_fei_skill():
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
+		return
+	
 	var result = game_manager.current_general.zhang_fei_skill(game_manager.player_hand)
 	if result.is_empty():
 		error_label.text = "手牌数量不符或没有连续牌！"
@@ -698,6 +730,10 @@ func activate_zhang_fei_skill():
 func activate_zhuge_liang_skill():
 	if game_manager.selected_cards.is_empty():
 		error_label.text = "请先选择一张要改变的牌！"
+		return
+	
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
 		return
 	
 	# 简化：改为A
@@ -712,6 +748,10 @@ func activate_cao_cao_skill():
 		error_label.text = "请先选择3张连贯的牌！"
 		return
 	
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
+		return
+	
 	var drawn_cards = game_manager.current_general.cao_cao_active_skill(game_manager.player_hand, game_manager.selected_cards, game_manager.player_deck)
 	for card in drawn_cards:
 		game_manager.player_hand.append(card)
@@ -722,6 +762,10 @@ func activate_cao_cao_skill():
 func activate_sun_quan_skill():
 	if game_manager.selected_cards.is_empty():
 		error_label.text = "请先选择一张要改变的牌！"
+		return
+	
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
 		return
 	
 	var target_card = game_manager.selected_cards[0]
@@ -736,6 +780,10 @@ func activate_sun_quan_skill():
 func activate_lv_bu_skill():
 	if game_manager.selected_cards.size() != 5:
 		error_label.text = "请先选择5张顺子！"
+		return
+	
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足！"
 		return
 	
 	var result = game_manager.current_general.lv_bu_active_skill(game_manager.selected_cards)

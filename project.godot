@@ -15,6 +15,10 @@ run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.5", "Mobile")
 config/icon="res://icon.svg"
 
+[autoload]
+
+EnergyConfig="*res://EnergyConfig.gd"
+
 [display]
 
 window/size/viewport_width=1920

@@ -26,6 +26,10 @@ var skill_max_uses: int = 1  # 主动技能每局可使用次数
 # 被动技能触发次数
 var passive_triggered: bool = false
 
+# 能量系统（每局重置）
+var current_energy: int = 0     # 当前能量值
+var max_energy: int = 100       # 最大能量值
+
 func _init(type: GeneralType):
 	general_type = type
 	general_name = get_general_name(type)
@@ -72,6 +76,8 @@ func get_description() -> String:
 func reset_per_game():
 	skill_used_count = 0
 	passive_triggered = false
+	current_energy = EnergyConfig.INITIAL_ENERGY
+	max_energy = EnergyConfig.get_max_energy(general_type)
 
 # 增加经验
 func add_experience(experience_points: int):
@@ -102,14 +108,38 @@ func improve_skill():
 	# 子类可重写此方法
 	pass
 
-# 检查是否可以使用主动技能
+# 检查是否可以使用主动技能（需要足够能量）
 func can_use_skill() -> bool:
-	return skill_used_count < skill_max_uses
+	var skill_cost = EnergyConfig.get_skill_cost(general_type)
+	return current_energy >= skill_cost
 
 # 使用主动技能
 func use_skill():
 	if can_use_skill():
 		skill_used_count += 1
+
+# 增加能量
+func add_energy(amount: int) -> void:
+	current_energy += amount
+	
+	# 限制能量上限
+	if not EnergyConfig.ENERGY_OVERFLOW_ENABLED:
+		current_energy = min(current_energy, max_energy)
+
+# 消耗能量（释放技能时）
+func consume_energy() -> bool:
+	var skill_cost = EnergyConfig.get_skill_cost(general_type)
+	if current_energy >= skill_cost:
+		current_energy -= skill_cost
+		skill_used_count += 1
+		return true
+	return false
+
+# 获取能量百分比（用于UI显示）
+func get_energy_percentage() -> float:
+	if max_energy <= 0:
+		return 0.0
+	return float(current_energy) / float(max_energy) * 100.0
 
 # 刘备技能：仁德补牌
 # 每局首次Pass自动触发，后续每关可主动1次
