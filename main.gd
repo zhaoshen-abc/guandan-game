@@ -29,6 +29,9 @@ extends Control
 # 卡组调整UI
 @onready var card_modification_ui = $CardModificationUI
 
+# 癞子牌调整UI
+@onready var wild_card_modification_ui = $WildCardModificationUI
+
 # 卡组预览UI  
 @onready var deck_preview_ui = $DeckPreviewUI
 
@@ -37,13 +40,20 @@ extends Control
 
 # 武将技能UI
 @onready var general_info_panel = $GeneralInfoPanel
+@onready var floating_text_container = $FloatingTextContainer
+
+# 屏幕角落能量显示
+@onready var energy_display_corner = $EnergyDisplayCorner
+@onready var energy_value_corner = $EnergyDisplayCorner/VBoxContainer/EnergyValueCorner
+@onready var energy_max_corner = $EnergyDisplayCorner/VBoxContainer/EnergyMaxCorner
 @onready var general_portrait_small = $GeneralInfoPanel/VBoxContainer/GeneralPortraitSmall
 @onready var general_avatar_label = $GeneralInfoPanel/VBoxContainer/GeneralAvatarLabel
 @onready var passive_skill_label = $GeneralInfoPanel/VBoxContainer/PassiveSkillLabel
 @onready var active_skill_button = $GeneralInfoPanel/VBoxContainer/ActiveSkillButton
 @onready var skill_uses_label = $GeneralInfoPanel/VBoxContainer/SkillUsesLabel
 @onready var energy_bar = $GeneralInfoPanel/VBoxContainer/EnergyBar
-@onready var energy_label = $GeneralInfoPanel/VBoxContainer/EnergyLabel
+@onready var energy_value_label = $GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox/EnergyValueLabel
+@onready var energy_max_label = $GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox/EnergyMaxLabel
 
 var card_buttons: Array[CardButton] = []
 var ai_card_buttons: Array[CardButton] = []
@@ -89,11 +99,17 @@ func _ready():
 	# 连接卡组调整UI信号
 	card_modification_ui.modification_completed.connect(_on_modification_completed)
 	
+	# 连接癞子牌调整UI信号
+	wild_card_modification_ui.wild_modification_completed.connect(_on_wild_modification_completed)
+	
 	# 连接卡组预览UI信号
 	deck_preview_ui.closed.connect(_on_deck_preview_closed)
 	
 	# 连接遗物获得信号
 	game_manager.relic_obtained.connect(_on_relic_obtained)
+	
+	# 连接能量获得信号
+	game_manager.energy_gained.connect(_on_energy_gained)
 	
 	# 加载背景图
 	load_background_image()
@@ -104,6 +120,8 @@ func _ready():
 	# 初始化遗物UI
 	if relic_display_ui:
 		relic_display_ui.update_relics(game_manager.player_relics)
+	
+	# 能量条已隐藏，只使用数字显示
 
 func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
@@ -199,6 +217,10 @@ func show_menu():
 	general_select_ui.visible = false
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
+	
+	# 隐藏屏幕角落能量显示
+	if energy_display_corner:
+		energy_display_corner.visible = false
 
 func show_general_select():
 	start_button.visible = false
@@ -255,6 +277,10 @@ func show_game():
 	ai_cards_container.visible = false
 	debug_show_ai_cards_button.visible = false
 	relic_display_ui.visible = true
+	
+	# 显示屏幕角落能量显示
+	if energy_display_corner:
+		energy_display_corner.visible = true
 	
 	# 更新武将技能UI
 	update_general_ui()
@@ -556,6 +582,19 @@ func _on_reward_continue():
 func _on_modification_completed(new_config: Dictionary):
 	game_manager.update_player_deck_config(new_config)
 	game_manager.pending_modifications = 0
+	
+	# 卡组调整完成后，检查是否需要癞子牌调整
+	if game_manager.pending_wild_modification:
+		# 显示癞子牌调整界面
+		wild_card_modification_ui.show_wild_modification(game_manager.player_deck_config)
+	else:
+		# 直接返回关卡选择界面
+		show_stage_select()
+
+# 癞子牌调整完成
+func _on_wild_modification_completed(new_config: Dictionary):
+	game_manager.update_player_deck_config(new_config)
+	game_manager.pending_wild_modification = false
 	# 返回关卡选择界面
 	show_stage_select()
 
@@ -596,19 +635,49 @@ func update_general_ui():
 	active_skill_button.text = skills["active_name"]
 	active_skill_button.disabled = not general.can_use_skill()
 	
-	# 显示能量值和能量条
-	if energy_bar and energy_label:
-		var energy_percentage = general.get_energy_percentage()
-		energy_bar.value = energy_percentage
-		energy_label.text = "能量: %d/%d" % [general.current_energy, general.max_energy]
+	# 显示能量值
+	var energy_percentage = general.get_energy_percentage()
+	
+	# 更新能量数值显示（大字体）
+	if energy_value_label:
+		energy_value_label.text = str(general.current_energy)
 		
 		# 根据能量值设置颜色
+		var energy_color: Color
 		if general.can_use_skill():
-			energy_bar.modulate = Color(0, 1, 0)  # 绿色：可释放
+			energy_color = Color(0, 1, 0)  # 绿色：可释放
 		elif energy_percentage >= 50:
-			energy_bar.modulate = Color(1, 1, 0)  # 黄色：充能中
+			energy_color = Color(1, 1, 0)  # 黄色：充能中
 		else:
-			energy_bar.modulate = Color(1, 0, 0)  # 红色：能量不足
+			energy_color = Color(1, 0, 0)  # 红色：能量不足
+		
+		# 更新数值颜色
+		energy_value_label.add_theme_color_override("font_color", energy_color)
+	else:
+		print("警告：energy_value_label 未找到！")
+	
+	# 更新最大能量标签
+	if energy_max_label:
+		energy_max_label.text = "/ %d" % general.max_energy
+	
+	# 更新屏幕角落的能量显示
+	if energy_value_corner:
+		energy_value_corner.text = str(general.current_energy)
+		# 与主显示使用相同的颜色逻辑
+		var corner_energy_color: Color
+		if general.can_use_skill():
+			corner_energy_color = Color(0, 1, 0)  # 绿色：可释放
+		elif energy_percentage >= 50:
+			corner_energy_color = Color(1, 1, 0)  # 黄色：充能中
+		else:
+			corner_energy_color = Color(1, 0, 0)  # 红色：能量不足
+		energy_value_corner.add_theme_color_override("font_color", corner_energy_color)
+	
+	if energy_max_corner:
+		energy_max_corner.text = "/ %d" % general.max_energy
+	
+	# 调试输出（可选）
+	# print("[能量UI] 当前能量: %d/%d, 百分比: %.1f%%" % [general.current_energy, general.max_energy, energy_percentage])
 	
 	# 显示技能消耗
 	var skill_cost = EnergyConfig.get_skill_cost(general.general_type)
@@ -810,3 +879,35 @@ func _on_relic_obtained(relic: Relic):
 	if relic_display_ui:
 		relic_display_ui.update_relics(game_manager.player_relics)
 		center_info_label.text = "获得遗物: " + relic.relic_name
+
+# 获得能量时显示浮动文字
+func _on_energy_gained(amount: int):
+	if not floating_text_container:
+		return
+	
+	# 计算浮动文字起始位置（武将面板右上角）
+	var start_pos = Vector2.ZERO
+	if general_info_panel:
+		# 从武将面板的右上角开始
+		start_pos = general_info_panel.global_position + Vector2(general_info_panel.size.x, 0)
+		# 添加一些随机偏移，避免文字重叠
+		start_pos.x += randf_range(-20, 20)
+		start_pos.y += randf_range(0, 30)
+	else:
+		# 备用位置
+		start_pos = Vector2(250, 500)
+	
+	# 创建浮动文字
+	var floating_text = preload("res://FloatingText.gd").new()
+	floating_text_container.add_child(floating_text)
+	
+	# 根据能量数量设置颜色
+	var color: Color
+	if amount >= 50:
+		color = Color(1, 0.8, 0)  # 金色：大量能量
+	elif amount >= 20:
+		color = Color(0, 1, 0.5)  # 青绿色：中等能量
+	else:
+		color = Color(0.5, 1, 0.5)  # 浅绿色：少量能量
+	
+	floating_text.setup("+%d 能量" % amount, start_pos, color)

@@ -45,6 +45,7 @@ var max_relics: int = 6  # 最多携带6个遗物
 var card_modifier: CardModification = CardModification.new()
 var pending_modifications: int = 0  # 待使用的调整次数
 var pending_modification_type: CardModification.ModificationType = CardModification.ModificationType.SINGLE
+var pending_wild_modification: bool = false  # 是否有待进行的癞子牌调整
 
 # 持久化卡组配置（记录所有调整）
 var player_deck_config: Dictionary = {}  # {index: {rank, suit}}
@@ -79,6 +80,7 @@ signal general_selected(general: General)
 signal relic_obtained(relic: Relic)
 signal event_triggered(event: RandomEvent)
 signal modification_available(mod_type: CardModification.ModificationType)
+signal energy_gained(amount: int)
 
 func _ready():
 	if ai_player == null:
@@ -218,6 +220,9 @@ func player_play_cards() -> bool:
 		var energy_gain = EnergyConfig.calculate_energy_gain(selected_cards, pattern.type)
 		current_general.add_energy(energy_gain)
 		print("[能量系统] 打出 ", pattern.type, " 获得能量: ", energy_gain, " 当前能量: ", current_general.current_energy, "/", current_general.max_energy)
+		
+		# 发送能量获得信号（用于显示浮动文字）
+		emit_signal("energy_gained", energy_gain)
 	
 	last_pattern = pattern
 	last_played_by = 0
@@ -382,6 +387,7 @@ func process_stage_rewards() -> void:
 	if rewards.has("card_modification"):
 		pending_modifications = rewards["card_modification"]
 		pending_modification_type = CardModification.ModificationType.SINGLE
+		pending_wild_modification = true  # 标记有待进行的癞子牌调整
 		
 		# 记忆碎片：额外1次调整机会
 		if has_relic(Relic.RelicType.MEMORY_FRAGMENT):

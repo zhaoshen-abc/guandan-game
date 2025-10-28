@@ -7,11 +7,13 @@ enum Suit {
 	HEART,    # 红桃
 	CLUB,     # 梅花
 	DIAMOND,  # 方块
-	JOKER     # 王
+	JOKER,    # 王
+	WILD_X    # X花色（癞子花色）
 }
 
 # 点数枚举
 enum Rank {
+	WILD_X = 0,        # X点数（癞子点数）
 	TWO = 2,
 	THREE = 3,
 	FOUR = 4,
@@ -37,6 +39,26 @@ func _init(s: Suit, r: Rank):
 	suit = s
 	rank = r
 
+# 检查是否是癞子牌
+func is_wild() -> bool:
+	return suit == Suit.WILD_X or rank == Rank.WILD_X
+
+# 检查花色是否匹配（考虑癞子）
+func suit_matches(target_suit: Suit) -> bool:
+	if suit == Suit.WILD_X:
+		return true
+	if target_suit == Suit.WILD_X:
+		return true
+	return suit == target_suit
+
+# 检查点数是否匹配（考虑癞子）
+func rank_matches(target_rank: Rank) -> bool:
+	if rank == Rank.WILD_X:
+		return true
+	if target_rank == Rank.WILD_X:
+		return true
+	return rank == target_rank
+
 # 获取卡牌显示文本
 func get_display_text() -> String:
 	if rank == Rank.SMALL_JOKER:
@@ -46,6 +68,8 @@ func get_display_text() -> String:
 	
 	var rank_str = ""
 	match rank:
+		Rank.WILD_X:
+			rank_str = "X"
 		Rank.JACK:
 			rank_str = "J"
 		Rank.QUEEN:
@@ -59,6 +83,8 @@ func get_display_text() -> String:
 	
 	var suit_str = ""
 	match suit:
+		Suit.WILD_X:
+			suit_str = "X"
 		Suit.SPADE:
 			suit_str = "♠"
 		Suit.HEART:

@@ -1,34 +1,35 @@
-[gd_scene load_steps=9 format=3 uid="uid://bqxwkxnhx5wwa"]
+[gd_scene load_steps=10 format=3 uid="uid://bqxwkxnhx5wwa"]
 
-[ext_resource type="Script" path="res://Main.gd" id="1_5r2vl"]
-[ext_resource type="Script" path="res://GameManager.gd" id="2_3xk7d"]
+[ext_resource type="Script" uid="uid://blttgbo82ggl5" path="res://main.gd" id="1_kek77"]
+[ext_resource type="Script" uid="uid://cl0f81sewkwfa" path="res://GameManager.gd" id="2_3xk7d"]
 [ext_resource type="PackedScene" uid="uid://cdcx5h4m3jxpw" path="res://GeneralSelectUI.tscn" id="3_general"]
 [ext_resource type="PackedScene" uid="uid://bkwt3y5h8m2pq" path="res://StageSelectUI.tscn" id="4_stage"]
-[ext_resource type="PackedScene" uid="uid://c5m7n8p9q0r1s" path="res://RewardUI.tscn" id="5_reward"]
-[ext_resource type="PackedScene" uid="uid://b2v3w4x5y6z7a" path="res://CardModificationUI.tscn" id="6_cardmod"]
+[ext_resource type="PackedScene" uid="uid://c5m7n8qaq0r1s" path="res://RewardUI.tscn" id="5_reward"]
+[ext_resource type="PackedScene" uid="uid://b2v3w4x5y607a" path="res://CardModificationUI.tscn" id="6_cardmod"]
 [ext_resource type="PackedScene" uid="uid://c3d4e5f6g7h8i" path="res://DeckPreviewUI.tscn" id="7_deckprev"]
-[ext_resource type="PackedScene" uid="uid://bx7g8h9i0j1k2" path="res://RelicDisplayUI.tscn" id="8_relicdisplay"]
+[ext_resource type="PackedScene" uid="uid://bx7g8iai0j1k2" path="res://RelicDisplayUI.tscn" id="8_relicdisplay"]
+[ext_resource type="PackedScene" uid="uid://c8waw0x1y208b" path="res://WildCardModificationUI.tscn" id="9_wildmod"]
 
-[node name="Main" type="Control"]
+[node name="main" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_5r2vl")
+script = ExtResource("1_kek77")
 
 [node name="GameManager" type="Node" parent="."]
 script = ExtResource("2_3xk7d")
 
 [node name="BackgroundImage" type="TextureRect" parent="."]
+texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture_filter = 2
 expand_mode = 1
 stretch_mode = 6
 
@@ -139,7 +140,6 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(1, 0.3, 0.3, 1)
 theme_override_font_sizes/font_size = 18
-text = ""
 horizontal_alignment = 1
 
 [node name="PlayerCardsContainer" type="Control" parent="."]
@@ -245,15 +245,23 @@ text = "退出游戏"
 
 [node name="GeneralSelectUI" parent="." instance=ExtResource("3_general")]
 visible = false
+layout_mode = 1
 
 [node name="StageSelectUI" parent="." instance=ExtResource("4_stage")]
 visible = false
+layout_mode = 1
 
 [node name="RewardUI" parent="." instance=ExtResource("5_reward")]
+layout_mode = 1
 
 [node name="CardModificationUI" parent="." instance=ExtResource("6_cardmod")]
+layout_mode = 1
+
+[node name="WildCardModificationUI" parent="." instance=ExtResource("9_wildmod")]
+layout_mode = 1
 
 [node name="DeckPreviewUI" parent="." instance=ExtResource("7_deckprev")]
+layout_mode = 1
 
 [node name="RelicDisplayUI" parent="." instance=ExtResource("8_relicdisplay")]
 visible = false
@@ -266,6 +274,54 @@ offset_top = 20.0
 offset_right = -20.0
 offset_bottom = 120.0
 grow_horizontal = 0
+
+[node name="FloatingTextContainer" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EnergyDisplayCorner" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -120.0
+offset_right = -20.0
+offset_bottom = -20.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="EnergyDisplayCorner"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 16
+text = "⚡ 当前能量"
+horizontal_alignment = 1
+
+[node name="EnergyValueCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.5, 1)
+theme_override_font_sizes/font_size = 56
+text = "0"
+horizontal_alignment = 1
+
+[node name="EnergyMaxCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_font_sizes/font_size = 16
+text = "/ 100"
+horizontal_alignment = 1
 
 [node name="GeneralInfoPanel" type="Panel" parent="."]
 layout_mode = 1
@@ -284,18 +340,18 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = 10.0
+offset_top = -446.0
 offset_right = -10.0
-offset_bottom = -10.0
+offset_bottom = -216.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 8
 
 [node name="GeneralPortraitSmall" type="TextureRect" parent="GeneralInfoPanel/VBoxContainer"]
+texture_filter = 2
 custom_minimum_size = Vector2(100, 100)
 layout_mode = 2
 size_flags_horizontal = 4
-texture_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
@@ -333,17 +389,35 @@ horizontal_alignment = 1
 [node name="HSeparator3" type="HSeparator" parent="GeneralInfoPanel/VBoxContainer"]
 layout_mode = 2
 
-[node name="EnergyLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer"]
+[node name="EnergyBar" type="ProgressBar" parent="GeneralInfoPanel/VBoxContainer"]
+visible = false
+custom_minimum_size = Vector2(200, 30)
 layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 0.5, 1)
-theme_override_font_sizes/font_size = 14
-text = "能量: 0/100"
+
+[node name="EnergyDisplay" type="PanelContainer" parent="GeneralInfoPanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="EnergyVBox" type="VBoxContainer" parent="GeneralInfoPanel/VBoxContainer/EnergyDisplay"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="EnergyTitleLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "当前能量"
 horizontal_alignment = 1
 
-[node name="EnergyBar" type="ProgressBar" parent="GeneralInfoPanel/VBoxContainer"]
-custom_minimum_size = Vector2(0, 20)
+[node name="EnergyValueLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox"]
 layout_mode = 2
-max_value = 100.0
-value = 0.0
-show_percentage = false
+theme_override_colors/font_color = Color(0, 1, 0.5, 1)
+theme_override_font_sizes/font_size = 48
+text = "0"
+horizontal_alignment = 1
 
+[node name="EnergyMaxLabel" type="Label" parent="GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_font_sizes/font_size = 14
+text = "/ 100"
+horizontal_alignment = 1

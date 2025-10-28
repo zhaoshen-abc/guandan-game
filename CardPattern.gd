@@ -43,13 +43,15 @@ static func recognize(selected_cards: Array[Card], current_level: int) -> CardPa
 	
 	# 对子
 	if count == 2:
-		if sorted_cards[0].rank == sorted_cards[1].rank:
-			return CardPattern.new(PatternType.PAIR, sorted_cards, sorted_cards[0].get_weight(current_level))
+		if are_same_rank_with_wild(sorted_cards):
+			var base_rank = get_base_rank_from_wilds(sorted_cards)
+			return CardPattern.new(PatternType.PAIR, sorted_cards, Card.new(Card.Suit.SPADE, base_rank).get_weight(current_level))
 	
 	# 三张
 	if count == 3:
-		if sorted_cards[0].rank == sorted_cards[1].rank and sorted_cards[1].rank == sorted_cards[2].rank:
-			return CardPattern.new(PatternType.TRIPLE, sorted_cards, sorted_cards[0].get_weight(current_level))
+		if are_same_rank_with_wild(sorted_cards):
+			var base_rank = get_base_rank_from_wilds(sorted_cards)
+			return CardPattern.new(PatternType.TRIPLE, sorted_cards, Card.new(Card.Suit.SPADE, base_rank).get_weight(current_level))
 	
 	# 四大天王（特殊检查，最高优先级）
 	if count == 4:
@@ -59,34 +61,15 @@ static func recognize(selected_cards: Array[Card], current_level: int) -> CardPa
 	
 	# 炸弹（4张或更多相同点数）
 	if count >= 4:
-		var all_same = true
-		for i in range(1, count):
-			if sorted_cards[i].rank != sorted_cards[0].rank:
-				all_same = false
-				break
-		if all_same:
-			return CardPattern.new(PatternType.BOMB, sorted_cards, sorted_cards[0].get_weight(current_level))
+		if are_same_rank_with_wild(sorted_cards):
+			var base_rank = get_base_rank_from_wilds(sorted_cards)
+			return CardPattern.new(PatternType.BOMB, sorted_cards, Card.new(Card.Suit.SPADE, base_rank).get_weight(current_level))
 	
 	# 三带二
 	if count == 5:
-		var rank_count = {}
-		for card in sorted_cards:
-			var r = card.rank
-			rank_count[r] = rank_count.get(r, 0) + 1
-		
-		if rank_count.size() == 2:
-			var has_three = false
-			var has_two = false
-			var three_rank = 0
-			for r in rank_count.keys():
-				if rank_count[r] == 3:
-					has_three = true
-					three_rank = r
-				elif rank_count[r] == 2:
-					has_two = true
-			
-			if has_three and has_two:
-				return CardPattern.new(PatternType.TRIPLE_PAIR, sorted_cards, Card.new(Card.Suit.SPADE, three_rank).get_weight(current_level))
+		var triple_pair_pattern = check_triple_pair_with_wild(sorted_cards, current_level)
+		if triple_pair_pattern.type != PatternType.INVALID:
+			return triple_pair_pattern
 	
 	# 钢板（两组三张，点数连续）
 	if count == 6:
@@ -120,44 +103,90 @@ static func check_straight(sorted_cards: Array[Card], current_level: int) -> Car
 	if sorted_cards.size() != 5:
 		return CardPattern.new(PatternType.INVALID, [])
 	
-	# 移除王和级牌，顺子不能包含它们
-	var valid_cards = []
-	for card in sorted_cards:
-		if card.rank != Card.Rank.SMALL_JOKER and card.rank != Card.Rank.BIG_JOKER and card.rank != current_level:
-			valid_cards.append(card)
+	# 分离癞子牌和普通牌
+	var wild_cards = []
+	var normal_cards = []
 	
-	if valid_cards.size() != sorted_cards.size():
+	for card in sorted_cards:
+		# 移除王和级牌，顺子不能包含它们
+		if card.rank == Card.Rank.SMALL_JOKER or card.rank == Card.Rank.BIG_JOKER or card.rank == current_level:
+			return CardPattern.new(PatternType.INVALID, [])
+		
+		if card.rank == Card.Rank.WILD_X:
+			wild_cards.append(card)
+		else:
+			normal_cards.append(card)
+	
+	# 没有癞子的简单情况
+	if wild_cards.is_empty():
+		# 检查是否有重复的牌（顺子必须是单牌）
+		for i in range(1, normal_cards.size()):
+			if normal_cards[i].rank == normal_cards[i-1].rank:
+				return CardPattern.new(PatternType.INVALID, [])
+		
+		# 检查是否连续
+		for i in range(1, normal_cards.size()):
+			if normal_cards[i].rank != normal_cards[i-1].rank - 1:
+				return CardPattern.new(PatternType.INVALID, [])
+		
+		# 特殊处理：A可作1（组成A-2-3-4-5）或13（组成10-J-Q-K-A），不可组成J-Q-K-A-2
+		var has_ace = false
+		var has_two = false
+		var _has_king = false
+		var has_jack = false
+		
+		for card in normal_cards:
+			if card.rank == Card.Rank.ACE:
+				has_ace = true
+			if card.rank == Card.Rank.TWO:
+				has_two = true
+			if card.rank == Card.Rank.KING:
+				_has_king = true
+			if card.rank == Card.Rank.JACK:
+				has_jack = true
+		
+		# 不允许J-Q-K-A-2这样的环绕顺子
+		if has_ace and has_two and has_jack:
+			return CardPattern.new(PatternType.INVALID, [])
+		
+		return CardPattern.new(PatternType.STRAIGHT, sorted_cards, sorted_cards[0].get_weight(current_level))
+	
+	# 有癞子的情况
+	if normal_cards.is_empty():
+		# 全是癞子点数，无法判断是否是顺子
 		return CardPattern.new(PatternType.INVALID, [])
 	
-	# 检查是否有重复的牌（顺子必须是单牌）
-	for i in range(1, valid_cards.size()):
-		if valid_cards[i].rank == valid_cards[i-1].rank:
+	# 检查普通牌是否有重复
+	for i in range(1, normal_cards.size()):
+		if normal_cards[i].rank == normal_cards[i-1].rank:
 			return CardPattern.new(PatternType.INVALID, [])
 	
-	# 检查是否连续
-	for i in range(1, valid_cards.size()):
-		if valid_cards[i].rank != valid_cards[i-1].rank - 1:
-			return CardPattern.new(PatternType.INVALID, [])
+	# 检查癞子能否填充空缺形成顺子
+	var min_rank = normal_cards[normal_cards.size() - 1].rank  # 最小点数
+	var max_rank = normal_cards[0].rank  # 最大点数
 	
-	# 特殊处理：A可作1（组成A-2-3-4-5）或13（组成10-J-Q-K-A），不可组成J-Q-K-A-2
-	# 检查是否是非法的环绕顺子
+	# 计算点数范围
+	var rank_range = max_rank - min_rank + 1
+	
+	# 范围必须正好是5（包含癞子填充的空位）
+	if rank_range > 5:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 计算需要的癞子数
+	var needed_wilds = rank_range - normal_cards.size()
+	if needed_wilds != wild_cards.size():
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 检查是否有非法的A-2环绕
 	var has_ace = false
 	var has_two = false
-	var _has_king = false
-	var has_jack = false
-	
-	for card in valid_cards:
+	for card in normal_cards:
 		if card.rank == Card.Rank.ACE:
 			has_ace = true
 		if card.rank == Card.Rank.TWO:
 			has_two = true
-		if card.rank == Card.Rank.KING:
-			_has_king = true
-		if card.rank == Card.Rank.JACK:
-			has_jack = true
 	
-	# 不允许J-Q-K-A-2这样的环绕顺子
-	if has_ace and has_two and has_jack:
+	if has_ace and has_two and max_rank - min_rank > 3:
 		return CardPattern.new(PatternType.INVALID, [])
 	
 	return CardPattern.new(PatternType.STRAIGHT, sorted_cards, sorted_cards[0].get_weight(current_level))
@@ -218,10 +247,13 @@ static func check_straight_flush(sorted_cards: Array[Card], current_level: int) 
 	if sorted_cards.size() != 5:
 		return CardPattern.new(PatternType.INVALID, [])
 	
-	# 检查是否同花
-	var first_suit = sorted_cards[0].suit
+	# 检查是否同花（考虑癞子花色）
+	if not are_same_suit_with_wild(sorted_cards):
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 检查是否包含王牌
 	for card in sorted_cards:
-		if card.suit != first_suit or card.suit == Card.Suit.JOKER:
+		if card.suit == Card.Suit.JOKER:
 			return CardPattern.new(PatternType.INVALID, [])
 	
 	# 检查是否是顺子
@@ -310,4 +342,113 @@ static func get_pattern_strength(pattern: CardPattern) -> int:
 		PatternType.FOUR_JOKERS:
 			return 12  # 四大天王（最强）
 	return 0
+
+# ===== 癞子牌辅助函数 =====
+
+# 检查牌组是否是同一点数（考虑癞子）
+static func are_same_rank_with_wild(cards: Array[Card]) -> bool:
+	if cards.is_empty():
+		return false
+	
+	# 找到第一个非癞子点数牌
+	var base_rank: Card.Rank = Card.Rank.WILD_X
+	for card in cards:
+		if card.rank != Card.Rank.WILD_X:
+			if base_rank == Card.Rank.WILD_X:
+				base_rank = card.rank
+			elif card.rank != base_rank:
+				return false
+	
+	return true
+
+# 从包含癞子的牌组中获取基础点数
+static func get_base_rank_from_wilds(cards: Array[Card]) -> Card.Rank:
+	for card in cards:
+		if card.rank != Card.Rank.WILD_X:
+			return card.rank
+	# 如果全是X点数，返回第一张牌的点数
+	return cards[0].rank
+
+# 检查牌组是否是同一花色（考虑癞子）
+static func are_same_suit_with_wild(cards: Array[Card]) -> bool:
+	if cards.is_empty():
+		return false
+	
+	# 找到第一个非癞子花色牌
+	var base_suit: Card.Suit = Card.Suit.WILD_X
+	for card in cards:
+		if card.suit != Card.Suit.WILD_X:
+			if base_suit == Card.Suit.WILD_X:
+				base_suit = card.suit
+			elif card.suit != base_suit:
+				return false
+	
+	return true
+
+# 从包含癞子的牌组中获取基础花色
+static func get_base_suit_from_wilds(cards: Array[Card]) -> Card.Suit:
+	for card in cards:
+		if card.suit != Card.Suit.WILD_X:
+			return card.suit
+	# 如果全是X花色，返回第一张牌的花色
+	return cards[0].suit
+
+# 检查三带二（考虑癞子）
+static func check_triple_pair_with_wild(sorted_cards: Array[Card], current_level: int) -> CardPattern:
+	if sorted_cards.size() != 5:
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 统计每个真实点数的出现次数
+	var rank_groups = {}  # {rank: [cards]}
+	var wild_x_cards = []  # X点数的牌
+	
+	for card in sorted_cards:
+		if card.rank == Card.Rank.WILD_X:
+			wild_x_cards.append(card)
+		else:
+			if not rank_groups.has(card.rank):
+				rank_groups[card.rank] = []
+			rank_groups[card.rank].append(card)
+	
+	# 没有癞子时的简单情况
+	if wild_x_cards.is_empty():
+		if rank_groups.size() != 2:
+			return CardPattern.new(PatternType.INVALID, [])
+		
+		var ranks = rank_groups.keys()
+		var count1 = rank_groups[ranks[0]].size()
+		var count2 = rank_groups[ranks[1]].size()
+		
+		if (count1 == 3 and count2 == 2) or (count1 == 2 and count2 == 3):
+			var three_rank = ranks[0] if count1 == 3 else ranks[1]
+			return CardPattern.new(PatternType.TRIPLE_PAIR, sorted_cards, Card.new(Card.Suit.SPADE, three_rank).get_weight(current_level))
+		
+		return CardPattern.new(PatternType.INVALID, [])
+	
+	# 有癞子的情况
+	var wild_count = wild_x_cards.size()
+	
+	# 只有一种非癞子点数
+	if rank_groups.size() == 1:
+		var rank = rank_groups.keys()[0]
+		var count = rank_groups[rank].size()
+		# 需要组成3+2的形式
+		if count + wild_count == 5:
+			# 癞子可以填充到3或者2
+			if count >= 2 or wild_count >= 2:
+				return CardPattern.new(PatternType.TRIPLE_PAIR, sorted_cards, Card.new(Card.Suit.SPADE, rank).get_weight(current_level))
+	
+	# 有两种非癞子点数
+	elif rank_groups.size() == 2:
+		var ranks = rank_groups.keys()
+		var count1 = rank_groups[ranks[0]].size()
+		var count2 = rank_groups[ranks[1]].size()
+		
+		# 检查是否可以用癞子填充成3+2
+		if (count1 <= 3 and count2 <= 2) or (count1 <= 2 and count2 <= 3):
+			if count1 + count2 + wild_count == 5:
+				var three_rank = ranks[0] if count1 >= count2 else ranks[1]
+				return CardPattern.new(PatternType.TRIPLE_PAIR, sorted_cards, Card.new(Card.Suit.SPADE, three_rank).get_weight(current_level))
+	
+	return CardPattern.new(PatternType.INVALID, [])
 
