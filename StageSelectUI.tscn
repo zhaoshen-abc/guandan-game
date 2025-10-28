@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3 uid="uid://bkwt3y5h8m2pq"]
 
-[ext_resource type="Script" path="res://StageSelectUI.gd" id="1_stage"]
+[ext_resource type="Script" uid="uid://baca54ux81yi3" path="res://StageSelectUI.gd" id="1_stage"]
 
 [node name="StageSelectUI" type="Control"]
 layout_mode = 3
@@ -87,11 +87,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -140.0
-offset_top = -60.0
-offset_right = -20.0
-offset_bottom = -20.0
+offset_left = -152.0
+offset_top = -348.0
+offset_right = -32.0
+offset_bottom = -308.0
 grow_horizontal = 0
 grow_vertical = 0
 text = "卡组预览"
-

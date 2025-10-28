@@ -284,45 +284,6 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="EnergyDisplayCorner" type="PanelContainer" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -220.0
-offset_top = -120.0
-offset_right = -20.0
-offset_bottom = -20.0
-grow_horizontal = 0
-grow_vertical = 0
-
-[node name="VBoxContainer" type="VBoxContainer" parent="EnergyDisplayCorner"]
-layout_mode = 2
-
-[node name="TitleLabel" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
-theme_override_font_sizes/font_size = 16
-text = "⚡ 当前能量"
-horizontal_alignment = 1
-
-[node name="EnergyValueCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0, 1, 0.5, 1)
-theme_override_font_sizes/font_size = 56
-text = "0"
-horizontal_alignment = 1
-
-[node name="EnergyMaxCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
-theme_override_font_sizes/font_size = 16
-text = "/ 100"
-horizontal_alignment = 1
-
 [node name="GeneralInfoPanel" type="Panel" parent="."]
 layout_mode = 1
 anchors_preset = 2
