@@ -67,23 +67,10 @@ horizontal_alignment = 1
 [node name="HSeparator2" type="HSeparator" parent="Panel/VBoxContainer"]
 layout_mode = 2
 
-[node name="ModificationLabel" type="Label" parent="Panel/VBoxContainer"]
+[node name="RewardsContainer" type="VBoxContainer" parent="Panel/VBoxContainer"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5, 1, 0.5, 1)
-theme_override_font_sizes/font_size = 18
-text = "✦ 获得 1 次单牌调整"
-
-[node name="RelicLabel" type="Label" parent="Panel/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5, 0.8, 1, 1)
-theme_override_font_sizes/font_size = 18
-text = "✦ 获得蓝色遗物"
-
-[node name="ExpLabel" type="Label" parent="Panel/VBoxContainer"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 0.5, 1)
-theme_override_font_sizes/font_size = 18
-text = "✦ 获得 10 经验值"
+size_flags_vertical = 3
+theme_override_constants/separation = 10
 
 [node name="HSeparator3" type="HSeparator" parent="Panel/VBoxContainer"]
 layout_mode = 2

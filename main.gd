@@ -95,6 +95,7 @@ func _ready():
 	
 	# 连接奖励UI信号
 	reward_ui.continue_pressed.connect(_on_reward_continue)
+	reward_ui.reward_claimed.connect(_on_reward_claimed)  # 连接奖励领取信号
 	
 	# 连接卡组调整UI信号
 	card_modification_ui.modification_completed.connect(_on_modification_completed)
@@ -564,6 +565,48 @@ func _on_stage_completed(_rewards: Dictionary):
 	# 这里可以处理奖励逻辑
 	pass
 
+# 奖励被领取（信号接收函数）
+func _on_reward_claimed(reward_type: String, reward_data):
+	match reward_type:
+		"card_modification":
+			# 卡组调整奖励
+			var mod_count = reward_data["count"]
+			game_manager.pending_modifications = mod_count
+			game_manager.pending_modification_type = CardModification.ModificationType.SINGLE
+			game_manager.pending_wild_modification = true
+			
+			# 记忆碎片：额外1次调整机会
+			if game_manager.has_relic(Relic.RelicType.MEMORY_FRAGMENT):
+				game_manager.pending_modifications += 1
+			
+			# 立即隐藏奖励UI并显示卡组调整界面
+			reward_ui.visible = false
+			card_modification_ui.show_modification(
+				game_manager.player_deck_config,
+				game_manager.pending_modification_type,
+				game_manager.pending_modifications
+			)
+		
+		"relic":
+			# 遗物奖励
+			var relic_rarity = reward_data as Relic.Rarity
+			var new_relic = game_manager.generate_random_relic(relic_rarity)
+			if new_relic and game_manager.player_relics.size() < game_manager.max_relics:
+				game_manager.player_relics.append(new_relic)
+				game_manager.relic_obtained.emit(new_relic)
+				
+				# 更新遗物显示
+				relic_display_ui.update_relics(game_manager.player_relics)
+		
+		"experience":
+			# 经验奖励
+			if game_manager.current_general:
+				var experience_amount = reward_data as int
+				game_manager.current_general.add_experience(experience_amount)
+				
+				# 更新武将UI
+				update_general_ui()
+
 # 奖励界面继续按钮
 func _on_reward_continue():
 	# 检查是否有待使用的卡组调整
@@ -583,13 +626,18 @@ func _on_modification_completed(new_config: Dictionary):
 	game_manager.update_player_deck_config(new_config)
 	game_manager.pending_modifications = 0
 	
-	# 卡组调整完成后，检查是否需要癞子牌调整
-	if game_manager.pending_wild_modification:
-		# 显示癞子牌调整界面
-		wild_card_modification_ui.show_wild_modification(game_manager.player_deck_config)
+	# 检查RewardUI是否还有未领取的奖励
+	if reward_ui.has_unclaimed_rewards():
+		# 返回奖励界面继续领取其他奖励
+		reward_ui.visible = true
 	else:
-		# 直接返回关卡选择界面
-		show_stage_select()
+		# 所有奖励都已领取，检查是否需要癞子牌调整
+		if game_manager.pending_wild_modification:
+			# 显示癞子牌调整界面
+			wild_card_modification_ui.show_wild_modification(game_manager.player_deck_config)
+		else:
+			# 直接返回关卡选择界面
+			show_stage_select()
 
 # 癞子牌调整完成
 func _on_wild_modification_completed(new_config: Dictionary):
