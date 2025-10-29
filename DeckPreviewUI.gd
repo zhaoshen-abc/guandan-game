@@ -117,6 +117,7 @@ func display_deck_cards(deck_config: Dictionary):
 
 func get_rank_text(rank: int) -> String:
 	match rank:
+		Card.Rank.WILD_X: return "X"
 		Card.Rank.TWO: return "2"
 		Card.Rank.THREE: return "3"
 		Card.Rank.FOUR: return "4"
@@ -134,6 +135,7 @@ func get_rank_text(rank: int) -> String:
 
 func get_suit_symbol(suit: int) -> String:
 	match suit:
+		Card.Suit.WILD_X: return "X"
 		Card.Suit.SPADE: return "♠"
 		Card.Suit.HEART: return "♥"
 		Card.Suit.CLUB: return "♣"

@@ -5,7 +5,9 @@ extends Control
 @onready var player_cards_container = $PlayerCardsContainer
 @onready var ai_cards_container = $AICardsContainer
 @onready var ai_cards_count_label = $AICardsCountLabel
-@onready var debug_show_ai_cards_button = $DebugShowAICardsButton
+@onready var debug_panel = $DebugPanel
+var debug_show_ai_cards_button: Button
+var gain_energy_button: Button
 @onready var play_button = $PlayButton
 @onready var pass_button = $PassButton
 @onready var start_button = $StartButton
@@ -83,7 +85,17 @@ func _ready():
 	restart_button.pressed.connect(_on_restart_button_pressed)
 	quit_button.pressed.connect(_on_quit_button_pressed)
 	active_skill_button.pressed.connect(_on_active_skill_pressed)
-	debug_show_ai_cards_button.pressed.connect(_on_debug_show_ai_cards_pressed)
+	# 安全获取调试按钮，避免节点路径不同导致报错
+	debug_show_ai_cards_button = get_node_or_null("DebugPanel/VBox/DebugShowAICardsButton")
+	gain_energy_button = get_node_or_null("DebugPanel/VBox/GainEnergyButton")
+	if debug_show_ai_cards_button:
+		debug_show_ai_cards_button.pressed.connect(_on_debug_show_ai_cards_pressed)
+	else:
+		push_warning("DebugShowAICardsButton not found under DebugPanel/VBox")
+	if gain_energy_button:
+		gain_energy_button.pressed.connect(_on_gain_energy_pressed)
+	else:
+		push_warning("GainEnergyButton not found under DebugPanel/VBox")
 	
 	# 连接武将选择UI信号
 	general_select_ui.general_confirmed.connect(_on_general_confirmed)
@@ -254,6 +266,8 @@ func show_stage_select():
 	stage_select_ui.visible = true
 	general_info_panel.visible = false
 	relic_display_ui.visible = true
+	if debug_panel:
+		debug_panel.visible = false
 	
 	# 设置关卡数据
 	stage_select_ui.setup(game_manager.stage_manager)
@@ -276,7 +290,8 @@ func show_game():
 	stage_select_ui.visible = false
 	general_info_panel.visible = true
 	ai_cards_container.visible = false
-	debug_show_ai_cards_button.visible = false
+	if debug_panel:
+		debug_panel.visible = false
 	relic_display_ui.visible = true
 	
 	# 显示屏幕角落能量显示
@@ -299,7 +314,8 @@ func _on_game_started():
 
 func _on_cards_dealt():
 	ai_cards_container.visible = true
-	debug_show_ai_cards_button.visible = true
+	if debug_panel:
+		debug_panel.visible = true
 	update_player_cards()
 	update_ai_cards()
 	update_ai_cards_count()
@@ -415,6 +431,16 @@ func _on_debug_show_ai_cards_pressed():
 	
 	# 更新AI牌的显示
 	update_ai_cards()
+
+# 调试按钮：获得100能量
+func _on_gain_energy_pressed():
+    if not game_manager.current_general:
+        return
+    game_manager.current_general.add_energy(100)
+    # 触发浮动文字
+    game_manager.energy_gained.emit(100)
+    # 刷新UI
+    update_general_ui()
 
 func _on_card_clicked(card: Card):
 	game_manager.toggle_card_selection(card)
@@ -806,15 +832,33 @@ func _on_active_skill_pressed():
 
 # 刘备技能
 func activate_liu_bei_skill():
-	if not game_manager.current_general.consume_energy():
-		error_label.text = "能量不足！"
+	# 先检查能量
+	if not game_manager.current_general.can_use_skill():
+		var skill_cost = EnergyConfig.get_skill_cost(game_manager.current_general.general_type)
+		error_label.text = "能量不足！需要 %d 能量" % skill_cost
 		return
 	
+	# 检查牌堆
+	if game_manager.player_deck.size() < 2:
+		error_label.text = "牌堆不足2张牌，无法使用技能！"
+		return
+	
+	# 使用技能（内部会消耗能量）
 	var drawn_cards = game_manager.current_general.liu_bei_skill(game_manager.player_hand, game_manager.player_deck)
+	
+	# 检查是否成功摸牌
+	if drawn_cards.is_empty():
+		error_label.text = "技能使用失败！"
+		return
+	
+	# 将摸到的牌加入手牌
 	for card in drawn_cards:
 		game_manager.player_hand.append(card)
 	game_manager.sort_player_hand()
+	
+	# 显示成功信息
 	center_info_label.text = "使用仁德补牌！摸了" + str(drawn_cards.size()) + "张牌"
+	error_label.text = ""
 
 # 关羽技能（简化：提升选中的第一张牌）
 func activate_guan_yu_skill():

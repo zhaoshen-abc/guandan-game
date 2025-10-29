@@ -263,14 +263,15 @@ func player_pass() -> void:
 	if last_played_by == 0:
 		return
 	
-	# 刘备技能：首次Pass自动触发仁德补牌
-	if current_general and current_general.general_type == General.GeneralType.LIU_BEI:
-		if not current_general.passive_triggered:
-			var drawn_cards = current_general.liu_bei_skill(player_hand, player_deck)
-			for card in drawn_cards:
-				player_hand.append(card)
-			current_general.passive_triggered = true
-			sort_player_hand()
+	# 注释掉自动触发逻辑 - 刘备技能应该由玩家主动点击使用
+	# 如果要保留被动触发，应该改为检查能量是否足够
+	# if current_general and current_general.general_type == General.GeneralType.LIU_BEI:
+	# 	if not current_general.passive_triggered:
+	# 		var drawn_cards = current_general.liu_bei_skill(player_hand, player_deck)
+	# 		for card in drawn_cards:
+	# 			player_hand.append(card)
+	# 		current_general.passive_triggered = true
+	# 		sort_player_hand()
 	
 	# 切换到AI回合
 	switch_turn()

@@ -76,18 +76,28 @@ theme_override_font_sizes/font_size = 24
 text = "AI剩余牌数: 27"
 horizontal_alignment = 1
 
-[node name="DebugShowAICardsButton" type="Button" parent="."]
+[node name="DebugPanel" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -150.0
+offset_left = -220.0
 offset_top = 10.0
 offset_right = -10.0
-offset_bottom = 40.0
+offset_bottom = 120.0
 grow_horizontal = 0
-theme_override_colors/font_color = Color(1, 0.5, 0, 1)
+
+[node name="VBox" type="VBoxContainer" parent="DebugPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DebugShowAICardsButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
 text = "调试：显示AI牌"
+
+[node name="GainEnergyButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "调试：获得100能量"
 
 [node name="CenterInfoLabel" type="Label" parent="."]
 layout_mode = 1
@@ -380,5 +390,39 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
 theme_override_font_sizes/font_size = 14
+text = "/ 100"
+horizontal_alignment = 1
+
+[node name="EnergyDisplayCorner" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 0
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 150.0
+offset_bottom = 100.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="EnergyDisplayCorner"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="EnergyTitleCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "能量"
+horizontal_alignment = 1
+
+[node name="EnergyValueCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0, 1, 0.5, 1)
+theme_override_font_sizes/font_size = 32
+text = "0"
+horizontal_alignment = 1
+
+[node name="EnergyMaxCorner" type="Label" parent="EnergyDisplayCorner/VBoxContainer"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_font_sizes/font_size = 12
 text = "/ 100"
 horizontal_alignment = 1

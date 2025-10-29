@@ -82,6 +82,8 @@ func draw_card_back() -> void:
 
 func get_suit_color() -> Color:
 	match card.suit:
+		Card.Suit.WILD_X:
+			return Color.ORANGE  # X花色用橙色
 		Card.Suit.HEART:
 			return Color.RED
 		Card.Suit.DIAMOND:
@@ -95,6 +97,8 @@ func get_suit_color() -> Color:
 
 func get_suit_symbol() -> String:
 	match card.suit:
+		Card.Suit.WILD_X:
+			return "X"
 		Card.Suit.SPADE:
 			return "♠"
 		Card.Suit.HEART:
@@ -113,6 +117,8 @@ func get_rank_text() -> String:
 		return "大王"
 	
 	match card.rank:
+		Card.Rank.WILD_X:
+			return "X"
 		Card.Rank.JACK:
 			return "J"
 		Card.Rank.QUEEN:

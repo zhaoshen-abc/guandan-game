@@ -120,3 +120,57 @@ func get_weight(current_level: int) -> int:
 static func compare(a: Card, b: Card, current_level: int) -> bool:
 	return a.get_weight(current_level) > b.get_weight(current_level)
 
+# 获取花色名称（静态方法）
+static func get_suit_name(card_suit: Suit) -> String:
+	match card_suit:
+		Suit.WILD_X:
+			return "X花色"
+		Suit.SPADE:
+			return "黑桃"
+		Suit.HEART:
+			return "红桃"
+		Suit.CLUB:
+			return "梅花"
+		Suit.DIAMOND:
+			return "方块"
+		Suit.JOKER:
+			return "王"
+	return "未知"
+
+# 获取点数名称（静态方法）
+static func get_rank_name(card_rank: Rank) -> String:
+	match card_rank:
+		Rank.WILD_X:
+			return "X"
+		Rank.TWO:
+			return "2"
+		Rank.THREE:
+			return "3"
+		Rank.FOUR:
+			return "4"
+		Rank.FIVE:
+			return "5"
+		Rank.SIX:
+			return "6"
+		Rank.SEVEN:
+			return "7"
+		Rank.EIGHT:
+			return "8"
+		Rank.NINE:
+			return "9"
+		Rank.TEN:
+			return "10"
+		Rank.JACK:
+			return "J"
+		Rank.QUEEN:
+			return "Q"
+		Rank.KING:
+			return "K"
+		Rank.ACE:
+			return "A"
+		Rank.SMALL_JOKER:
+			return "小王"
+		Rank.BIG_JOKER:
+			return "大王"
+	return "未知"
+

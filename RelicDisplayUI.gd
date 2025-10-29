@@ -6,10 +6,12 @@ extends Control
 @onready var tooltip_panel = $TooltipPanel
 @onready var tooltip_name = $TooltipPanel/VBoxContainer/NameLabel
 @onready var tooltip_description = $TooltipPanel/VBoxContainer/DescriptionLabel
+@onready var tooltip_rarity = $TooltipPanel/VBoxContainer/RarityLabel
 
 const MAX_RELICS = 6
 var relic_slots: Array[Control] = []
 var current_relics: Array[Relic] = []
+var current_tooltip_index: int = -1  # 当前显示tooltip的遗物索引
 
 func _ready():
 	# 创建6个遗物槽位
@@ -93,24 +95,69 @@ func _on_slot_mouse_entered(index: int):
 	if index >= current_relics.size():
 		return
 	
+	current_tooltip_index = index
 	var relic = current_relics[index]
 	
 	# 显示tooltip
 	tooltip_name.text = relic.relic_name
 	tooltip_description.text = relic.description
 	
-	# 设置tooltip颜色
+	# 显示品质
+	var rarity_text = ""
+	match relic.rarity:
+		Relic.Rarity.WHITE:
+			rarity_text = "品质：普通"
+		Relic.Rarity.BLUE:
+			rarity_text = "品质：稀有"
+		Relic.Rarity.PURPLE:
+			rarity_text = "品质：史诗"
+		Relic.Rarity.GOLD:
+			rarity_text = "品质：传说"
+	
+	if tooltip_rarity:
+		tooltip_rarity.text = rarity_text
+		tooltip_rarity.add_theme_color_override("font_color", Relic.get_rarity_color(relic.rarity))
+	
+	# 设置tooltip标题颜色
 	var color = Relic.get_rarity_color(relic.rarity)
 	tooltip_name.add_theme_color_override("font_color", color)
 	
-	# 定位tooltip（在鼠标位置附近）
-	var mouse_pos = get_viewport().get_mouse_position()
-	tooltip_panel.position = mouse_pos + Vector2(10, 10)
+	# 定位tooltip
+	update_tooltip_position()
 	tooltip_panel.visible = true
 
 # 鼠标离开槽位
 func _on_slot_mouse_exited():
+	current_tooltip_index = -1
 	tooltip_panel.visible = false
+
+# 更新tooltip位置（避免超出屏幕）
+func update_tooltip_position():
+	var mouse_pos = get_viewport().get_mouse_position()
+	var viewport_size = get_viewport_rect().size
+	var tooltip_size = tooltip_panel.size
+	
+	# 默认在鼠标右下方
+	var new_pos = mouse_pos + Vector2(15, 15)
+	
+	# 检查是否超出右边界
+	if new_pos.x + tooltip_size.x > viewport_size.x:
+		new_pos.x = mouse_pos.x - tooltip_size.x - 15
+	
+	# 检查是否超出下边界
+	if new_pos.y + tooltip_size.y > viewport_size.y:
+		new_pos.y = mouse_pos.y - tooltip_size.y - 15
+	
+	# 确保不会超出左边界和上边界
+	new_pos.x = max(10, new_pos.x)
+	new_pos.y = max(10, new_pos.y)
+	
+	tooltip_panel.position = new_pos
+
+# 每帧更新tooltip位置（实时跟随鼠标）
+func _process(_delta: float):
+	if tooltip_panel.visible and current_tooltip_index >= 0:
+		update_tooltip_position()
 
 # 添加遗物
 func add_relic(relic: Relic):

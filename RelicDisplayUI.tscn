@@ -23,20 +23,34 @@ visible = false
 layout_mode = 0
 offset_left = 100.0
 offset_top = 100.0
-offset_right = 350.0
-offset_bottom = 200.0
+offset_right = 400.0
+offset_bottom = 250.0
+mouse_filter = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="TooltipPanel"]
 layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="NameLabel" type="Label" parent="TooltipPanel/VBoxContainer"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 20
 text = "遗物名称"
 horizontal_alignment = 1
 
-[node name="DescriptionLabel" type="Label" parent="TooltipPanel/VBoxContainer"]
+[node name="RarityLabel" type="Label" parent="TooltipPanel/VBoxContainer"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "品质：普通"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="TooltipPanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="DescriptionLabel" type="Label" parent="TooltipPanel/VBoxContainer"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 14
 text = "遗物描述"
 autowrap_mode = 3
 

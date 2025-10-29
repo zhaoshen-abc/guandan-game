@@ -21,7 +21,7 @@ var max_level: int = 30
 
 # 技能使用次数（每局重置）
 var skill_used_count: int = 0
-var skill_max_uses: int = 1  # 主动技能每局可使用次数
+var skill_max_uses: int = 100  # 主动技能每局可使用次数
 
 # 被动技能触发次数
 var passive_triggered: bool = false
@@ -142,20 +142,27 @@ func get_energy_percentage() -> float:
 	return float(current_energy) / float(max_energy) * 100.0
 
 # 刘备技能：仁德补牌
-# 每局首次Pass自动触发，后续每关可主动1次
+# 主动技能：从牌堆摸2张牌，若连贯则统一花色；若不连贯则调整1张牌的数字
 func liu_bei_skill(hand: Array[Card], deck: Array[Card]) -> Array[Card]:
+	# 检查能量是否足够
 	if not can_use_skill():
+		print("刘备技能失败：能量不足 (当前: %d, 需要: %d)" % [current_energy, EnergyConfig.get_skill_cost(general_type)])
 		return []
 	
+	# 检查牌堆是否有足够的牌
+	if deck.size() < 2:
+		print("刘备技能失败：牌堆不足2张 (剩余: %d)" % deck.size())
+		return []
+	
+	# 消耗能量（在use_skill()中）
 	use_skill()
 	
 	# 从牌堆摸2张牌
-	if deck.size() < 2:
-		return []
-	
 	var drawn_cards: Array[Card] = []
 	drawn_cards.append(deck.pop_back())
 	drawn_cards.append(deck.pop_back())
+	
+	print("刘备摸到牌：%s, %s" % [drawn_cards[0].get_display_text(), drawn_cards[1].get_display_text()])
 	
 	# 检查是否连贯
 	if abs(drawn_cards[0].rank - drawn_cards[1].rank) == 1:
@@ -163,12 +170,22 @@ func liu_bei_skill(hand: Array[Card], deck: Array[Card]) -> Array[Card]:
 		var most_common_suit = get_most_common_suit(hand)
 		drawn_cards[0].suit = most_common_suit
 		drawn_cards[1].suit = most_common_suit
+		print("两张牌连贯，统一花色为: %s" % Card.get_suit_name(most_common_suit))
 	else:
-		# 不连贯，只能调整1张牌的数字
-		# 简化处理：向第一张牌靠拢
-		if drawn_cards[0].rank != drawn_cards[1].rank:
-			var new_rank_value = drawn_cards[0].rank + 1 if drawn_cards[0].rank < Card.Rank.KING else drawn_cards[0].rank - 1
-			drawn_cards[1].rank = new_rank_value as Card.Rank
+		# 不连贯，调整其中1张牌的数字使其连贯
+		# 将第二张牌调整为第一张牌+1或-1
+		var target_rank: int
+		if drawn_cards[0].rank < Card.Rank.KING:
+			target_rank = drawn_cards[0].rank + 1
+		else:
+			target_rank = drawn_cards[0].rank - 1
+		
+		print("两张牌不连贯，将 %s 调整为 %s" % [
+			drawn_cards[1].get_display_text(),
+			Card.get_rank_name(target_rank as Card.Rank)
+		])
+		
+		drawn_cards[1].rank = target_rank as Card.Rank
 	
 	return drawn_cards
 

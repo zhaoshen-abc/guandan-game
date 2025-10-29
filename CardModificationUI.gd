@@ -38,6 +38,7 @@ func _ready():
 # 静态函数：获取点数文本
 static func get_rank_text_static(rank: int) -> String:
 	match rank:
+		Card.Rank.WILD_X: return "X"
 		Card.Rank.TWO: return "2"
 		Card.Rank.THREE: return "3"
 		Card.Rank.FOUR: return "4"
@@ -93,6 +94,7 @@ func display_deck():
 func get_card_display_text(rank: int, suit: int) -> String:
 	var suit_text = ""
 	match suit:
+		Card.Suit.WILD_X: suit_text = "X"
 		Card.Suit.SPADE: suit_text = "♠"
 		Card.Suit.HEART: suit_text = "♥"
 		Card.Suit.CLUB: suit_text = "♣"
@@ -100,6 +102,7 @@ func get_card_display_text(rank: int, suit: int) -> String:
 	
 	var rank_text = ""
 	match rank:
+		Card.Rank.WILD_X: rank_text = "X"
 		Card.Rank.TWO: rank_text = "2"
 		Card.Rank.THREE: rank_text = "3"
 		Card.Rank.FOUR: rank_text = "4"

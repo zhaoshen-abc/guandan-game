@@ -29,8 +29,11 @@ func setup_generals(unlocked_list: Array):
 	unlocked_generals = unlocked_list
 	
 	# 清空旧按钮
-	for btn in general_buttons:
-		btn.queue_free()
+	for btn_data in general_buttons:
+		if typeof(btn_data) == TYPE_DICTIONARY and btn_data.has("button"):
+			btn_data["button"].queue_free()
+		elif btn_data is Button:
+			btn_data.queue_free()
 	general_buttons.clear()
 	
 	# 创建武将按钮（改为卡片式）
