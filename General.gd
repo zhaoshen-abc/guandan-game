@@ -111,6 +111,9 @@ func improve_skill():
 # 检查是否可以使用主动技能（需要足够能量）
 func can_use_skill() -> bool:
 	var skill_cost = EnergyConfig.get_skill_cost(general_type)
+	print("current_energy: %d" % current_energy)
+	print("skill_cost: %d" % skill_cost)
+
 	return current_energy >= skill_cost
 
 # 使用主动技能
@@ -358,9 +361,14 @@ func cao_cao_active_skill(_hand: Array[Card], consecutive_cards: Array[Card], de
 # 孙权技能：江东稳固
 # 调整1张牌点数，帮助组成顺子或反压制
 func sun_quan_skill(_hand: Array[Card], target_card: Card, new_rank: Card.Rank) -> bool:
-	if not can_use_skill():
-		return false
+	# 此处已经判断过是否能量足够，不需要再次判断，直接使用技能
+	# print("使用江东稳固!current_energy: %d" % current_energy)
 	
+	# if not can_use_skill():
+	# 	return false
+	
+	# print("使用江东稳固!2222")
+
 	use_skill()
 	
 	# 调整目标牌的点数

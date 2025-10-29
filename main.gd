@@ -434,13 +434,16 @@ func _on_debug_show_ai_cards_pressed():
 
 # 调试按钮：获得100能量
 func _on_gain_energy_pressed():
-    if not game_manager.current_general:
-        return
-    game_manager.current_general.add_energy(100)
-    # 触发浮动文字
-    game_manager.energy_gained.emit(100)
-    # 刷新UI
-    update_general_ui()
+	if not game_manager.current_general:
+		return
+	print("game_manager.current_general: %d" % game_manager.current_general.current_energy)
+	game_manager.current_general.add_energy(100)
+	print("game_manager.current_general: %d" % game_manager.current_general.current_energy)
+
+	# 触发浮动文字
+	game_manager.energy_gained.emit(100)
+	# 刷新UI
+	update_general_ui()
 
 func _on_card_clicked(card: Card):
 	game_manager.toggle_card_selection(card)
@@ -932,7 +935,8 @@ func activate_sun_quan_skill():
 	var target_card = game_manager.selected_cards[0]
 	# 简化：将目标牌改为King，这是常用的高牌
 	# 实际游戏中可以添加UI让玩家选择要改成什么点数
-	var new_rank = Card.Rank.KING
+	var new_rank = target_card.rank + 1
+	center_info_label.text = "使用江东稳固！准备将一张牌调整为%d" % new_rank
 	if game_manager.current_general.sun_quan_skill(game_manager.player_hand, target_card, new_rank):
 		center_info_label.text = "使用江东稳固！将一张牌调整为K"
 		game_manager.sort_player_hand()

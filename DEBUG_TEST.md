@@ -66,12 +66,11 @@
 
 ```gdscript
 func _ready():
-    # ... 现有代码 ...
-    
-    # 临时：直接开始游戏，跳过武将选择
-    # game_manager.select_general(General.GeneralType.LIU_BEI)
-    # game_manager.start_game()
+	# ... 现有代码 ...
+	
+	# 临时：直接开始游戏，跳过武将选择
+	# game_manager.select_general(General.GeneralType.LIU_BEI)
+	# game_manager.start_game()
 ```
 
 如果这样可以运行，说明问题在武将选择界面。
-
