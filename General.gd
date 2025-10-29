@@ -241,9 +241,6 @@ func guan_yu_passive_check(hand: Array[Card], last_pattern: CardPattern) -> Arra
 	return []
 
 func guan_yu_active_skill(_hand: Array[Card], target_card: Card) -> bool:
-	if not can_use_skill():
-		return false
-	
 	use_skill()
 	
 	# 将目标牌改为10-A之间的任意牌
@@ -254,9 +251,6 @@ func guan_yu_active_skill(_hand: Array[Card], target_card: Card) -> bool:
 # 张飞技能：咆哮速出
 # 手牌≤5张时，将连贯单牌组成5张顺子
 func zhang_fei_skill(hand: Array[Card]) -> Array[Card]:
-	if not can_use_skill():
-		return []
-	
 	if hand.size() > 5:
 		return []
 	
@@ -305,9 +299,6 @@ func zhuge_liang_peek(deck: Array[Card]) -> Array[Card]:
 	return peek_cards
 
 func zhuge_liang_active_skill(_hand: Array[Card], target_card: Card, new_rank: Card.Rank) -> bool:
-	if not can_use_skill():
-		return false
-	
 	use_skill()
 	
 	target_card.rank = new_rank
@@ -342,9 +333,7 @@ func cao_cao_detect_potential(hand: Array[Card]) -> Dictionary:
 	return potential
 
 func cao_cao_active_skill(_hand: Array[Card], consecutive_cards: Array[Card], deck: Array[Card]) -> Array[Card]:
-	if not can_use_skill():
-		return []
-	
+
 	if consecutive_cards.size() < 3:
 		return []
 	

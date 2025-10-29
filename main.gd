@@ -836,9 +836,11 @@ func _on_active_skill_pressed():
 # 刘备技能
 func activate_liu_bei_skill():
 	# 先检查能量
-	if not game_manager.current_general.can_use_skill():
-		var skill_cost = EnergyConfig.get_skill_cost(game_manager.current_general.general_type)
-		error_label.text = "能量不足！需要 %d 能量" % skill_cost
+	# if not game_manager.current_general.can_use_skill():
+	# 	var skill_cost = EnergyConfig.get_skill_cost(game_manager.current_general.general_type)
+	# 	return
+	if not game_manager.current_general.consume_energy():
+		error_label.text = "能量不足"
 		return
 	
 	# 检查牌堆
