@@ -578,6 +578,36 @@ offset_right = 1881.0
 offset_bottom = 668.0
 text = "0/10"
 
+[node name="SuitTooltipPanel" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 0
+offset_left = 100.0
+offset_top = 100.0
+offset_right = 400.0
+offset_bottom = 200.0
+mouse_filter = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="SuitTooltipPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="SuitTooltipPanel/VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "♥ 红桃效果"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="SuitTooltipPanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="DescriptionLabel" type="Label" parent="SuitTooltipPanel/VBoxContainer"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.9, 0.9, 0.9, 1)
+theme_override_font_sizes/font_size = 14
+text = "效果描述"
+autowrap_mode = 3
+
 [node name="DebugPanel" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 1

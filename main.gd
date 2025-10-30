@@ -80,6 +80,11 @@ var add_coins_button: Button
 @onready var log_container = $GameLogPanel/VBox/ScrollContainer/LogContainer
 @onready var log_scroll_container = $GameLogPanel/VBox/ScrollContainer
 
+# 花色效果提示UI
+@onready var suit_tooltip_panel = $SuitTooltipPanel
+@onready var suit_tooltip_title = $SuitTooltipPanel/VBoxContainer/TitleLabel
+@onready var suit_tooltip_description = $SuitTooltipPanel/VBoxContainer/DescriptionLabel
+
 var card_buttons: Array[CardButton] = []
 var ai_card_buttons: Array[CardButton] = []
 
@@ -208,6 +213,9 @@ func _ready():
 	
 	# 初始化金币显示
 	update_coin_display()
+	
+	# 初始化花色效果提示
+	setup_suit_tooltips()
 
 func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
@@ -1353,3 +1361,113 @@ func show_relic_selection_dialog():
 		if is_instance_valid(popup):
 			popup.queue_free()
 	)
+
+# ========== 花色效果提示系统 ==========
+
+# 设置花色进度条的tooltip功能
+func setup_suit_tooltips():
+	if not suit_tooltip_panel:
+		return
+	
+	# 设置tooltip为顶层显示，避免被其他UI遮挡
+	suit_tooltip_panel.top_level = true
+	suit_tooltip_panel.visible = false
+	
+	# 为每个花色进度条添加鼠标事件
+	if heart_bar:
+		heart_bar.mouse_entered.connect(_on_suit_bar_mouse_entered.bind(Card.Suit.HEART))
+		heart_bar.mouse_exited.connect(_on_suit_bar_mouse_exited)
+	
+	if spade_bar:
+		spade_bar.mouse_entered.connect(_on_suit_bar_mouse_entered.bind(Card.Suit.SPADE))
+		spade_bar.mouse_exited.connect(_on_suit_bar_mouse_exited)
+	
+	if diamond_bar:
+		diamond_bar.mouse_entered.connect(_on_suit_bar_mouse_entered.bind(Card.Suit.DIAMOND))
+		diamond_bar.mouse_exited.connect(_on_suit_bar_mouse_exited)
+	
+	if club_bar:
+		club_bar.mouse_entered.connect(_on_suit_bar_mouse_entered.bind(Card.Suit.CLUB))
+		club_bar.mouse_exited.connect(_on_suit_bar_mouse_exited)
+
+# 鼠标进入花色进度条
+func _on_suit_bar_mouse_entered(suit: Card.Suit):
+	if not suit_tooltip_panel:
+		return
+	
+	# 获取花色名称和颜色
+	var suit_name = Card.get_suit_name(suit)
+	var suit_symbol = ""
+	var suit_color = Color.WHITE
+	
+	match suit:
+		Card.Suit.HEART:
+			suit_symbol = "♥"
+			suit_color = Color.RED
+		Card.Suit.SPADE:
+			suit_symbol = "♠"
+			suit_color = Color(0.3, 0.3, 0.3)
+		Card.Suit.DIAMOND:
+			suit_symbol = "♦"
+			suit_color = Color(1, 0.4, 0.4)
+		Card.Suit.CLUB:
+			suit_symbol = "♣"
+			suit_color = Color(0.2, 0.6, 0.2)
+	
+	# 设置标题
+	suit_tooltip_title.text = "%s %s效果" % [suit_symbol, suit_name]
+	suit_tooltip_title.add_theme_color_override("font_color", suit_color)
+	
+	# 设置效果描述
+	var description = get_suit_effect_description(suit)
+	var goal = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	suit_tooltip_description.text = "每打出 %d 张%s牌，触发效果：\n\n%s" % [goal, suit_name, description]
+	
+	# 更新tooltip位置并显示
+	update_suit_tooltip_position()
+	suit_tooltip_panel.visible = true
+
+# 鼠标离开花色进度条
+func _on_suit_bar_mouse_exited():
+	if suit_tooltip_panel:
+		suit_tooltip_panel.visible = false
+
+# 获取花色效果描述
+func get_suit_effect_description(suit: Card.Suit) -> String:
+	match suit:
+		Card.Suit.HEART:
+			return "复制你手牌中最大的一张牌"
+		Card.Suit.DIAMOND:
+			return "丢弃你手牌中最小的一张牌"
+		Card.Suit.CLUB:
+			return "随机冻结对手3张牌（冻结的牌AI无法出）"
+		Card.Suit.SPADE:
+			return "让对手从牌堆摸一张牌"
+		_:
+			return "未知效果"
+
+# 更新花色tooltip位置（跟随鼠标）
+func update_suit_tooltip_position():
+	if not suit_tooltip_panel:
+		return
+	
+	var mouse_pos = get_viewport().get_mouse_position()
+	var viewport_size = get_viewport_rect().size
+	var tooltip_size = suit_tooltip_panel.size
+	
+	# 默认在鼠标右下方
+	var new_pos = mouse_pos + Vector2(15, 15)
+	
+	# 检查是否超出右边界
+	if new_pos.x + tooltip_size.x > viewport_size.x:
+		new_pos.x = mouse_pos.x - tooltip_size.x - 15
+	
+	# 检查是否超出下边界
+	if new_pos.y + tooltip_size.y > viewport_size.y:
+		new_pos.y = mouse_pos.y - tooltip_size.y - 15
+	
+	# 确保不会超出左边界和上边界
+	new_pos.x = max(10, new_pos.x)
+	new_pos.y = max(10, new_pos.y)
+	
+	suit_tooltip_panel.position = new_pos
