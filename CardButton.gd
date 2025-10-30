@@ -62,6 +62,10 @@ func _draw() -> void:
 	
 	# 绘制中间的大花色符号
 	draw_string(ThemeDB.fallback_font, Vector2(CARD_WIDTH / 2.0 - 12, CARD_HEIGHT / 2.0 + 12), suit_text, HORIZONTAL_ALIGNMENT_CENTER, -1, 36, suit_color)
+	
+	# 绘制牌灵指示器（右上角三角形）
+	if card.has_spirit():
+		draw_spirit_indicator()
 
 # 绘制牌背
 func draw_card_back() -> void:
@@ -142,4 +146,35 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			card_clicked.emit(card)
+
+# 绘制牌灵指示器（右上角三角形）
+func draw_spirit_indicator() -> void:
+	if card == null or not card.has_spirit():
+		return
+	
+	# 三角形的位置和大小
+	var triangle_size = 16.0
+	var offset_x = CARD_WIDTH - triangle_size - 2
+	var offset_y = 2
+	
+	# 三角形顶点
+	var points = PackedVector2Array([
+		Vector2(offset_x + triangle_size, offset_y),  # 右上角
+		Vector2(offset_x, offset_y),                   # 左上角
+		Vector2(offset_x + triangle_size, offset_y + triangle_size)  # 右下角
+	])
+	
+	# 根据牌灵类型选择颜色
+	var spirit_color = Color.RED  # 默认红色（数字牌灵）
+	if card.spirit == Card.SpiritType.SUIT_SPIRIT:
+		spirit_color = Color(0.2, 0.5, 1.0)  # 蓝色（花色牌灵）
+	
+	# 绘制填充三角形
+	draw_colored_polygon(points, spirit_color)
+	
+	# 绘制三角形边框（更明显）
+	for i in range(points.size()):
+		var start = points[i]
+		var end = points[(i + 1) % points.size()]
+		draw_line(start, end, Color.BLACK, 1.0)
 

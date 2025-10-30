@@ -10,7 +10,7 @@ signal wild_modification_completed(modified_deck: Dictionary)
 @onready var modify_suit_button = $Panel/VBoxContainer/ButtonsContainer/ModifySuitButton
 @onready var skip_button = $Panel/VBoxContainer/ButtonsContainer/SkipButton
 
-var deck_data: Dictionary = {}  # 卡组数据 {index: {rank, suit}}
+var deck_data: Dictionary = {}  # 卡组数据 {index: {rank, suit, spirit}}
 var displayed_cards: Array[int] = []  # 显示的10张牌的索引
 var selected_card_index: int = -1
 
@@ -19,13 +19,17 @@ func _ready():
 	modify_suit_button.pressed.connect(_on_modify_suit_pressed)
 	skip_button.pressed.connect(_on_skip_pressed)
 
-# 显示癞子牌调整界面
+# 显示牌灵调整界面
 func show_wild_modification(deck: Dictionary):
 	visible = true
 	deck_data = deck.duplicate(true)
 	
-	title_label.text = "癞子牌调整"
-	description_label.text = "从下面10张牌中选择1张，将其数字或花色改为X（癞子）\n梅花X可作任意梅花使用，X5可作任意花色的5使用"
+	title_label.text = "牌灵赋予"
+	description_label.text = "从下面10张牌中选择1张，为其赋予牌灵\n数字牌灵（红色三角）：可代替同花色不同数字的牌（除炸弹外）\n花色牌灵（蓝色三角）：可代替同数字不同花色的牌（除炸弹外）"
+	
+	# 更新按钮文本
+	modify_rank_button.text = "赋予数字牌灵"
+	modify_suit_button.text = "赋予花色牌灵"
 	
 	# 随机选择10张牌显示
 	select_random_cards()
@@ -54,18 +58,28 @@ func display_cards():
 	
 	# 创建卡牌按钮
 	for card_idx in displayed_cards:
-		var card_data = deck_data.get(card_idx, {"rank": 2, "suit": 0})
+		var card_data = deck_data.get(card_idx, {"rank": 2, "suit": 0, "spirit": Card.SpiritType.NONE})
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(80, 100)
 		
 		var card_text = get_card_display_text(card_data["rank"], card_data["suit"])
+		
+		# 添加牌灵指示
+		var spirit_type = card_data.get("spirit", Card.SpiritType.NONE)
+		if spirit_type == Card.SpiritType.NUMBER_SPIRIT:
+			card_text += " 🔺"  # 红色三角指示
+		elif spirit_type == Card.SpiritType.SUIT_SPIRIT:
+			card_text += " 🔹"  # 蓝色菱形指示
+		
 		btn.text = card_text
 		
-		# 设置红色/黑色
+		# 设置颜色
 		if card_data["suit"] == Card.Suit.HEART or card_data["suit"] == Card.Suit.DIAMOND:
 			btn.add_theme_color_override("font_color", Color.RED)
 		elif card_data["suit"] == Card.Suit.WILD_X or card_data["rank"] == Card.Rank.WILD_X:
 			btn.add_theme_color_override("font_color", Color.ORANGE)
+		elif spirit_type != Card.SpiritType.NONE:
+			btn.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))  # 紫色表示有牌灵
 		
 		btn.pressed.connect(_on_card_selected.bind(card_idx))
 		cards_container.add_child(btn)
@@ -109,66 +123,68 @@ func _on_card_selected(index: int):
 	var card_data = deck_data[index]
 	selected_card_label.text = "已选择: " + get_card_display_text(card_data["rank"], card_data["suit"])
 	
-	# 检查是否已经是癞子牌
-	var is_rank_wild = (card_data["rank"] == Card.Rank.WILD_X)
-	var is_suit_wild = (card_data["suit"] == Card.Suit.WILD_X)
+	# 检查是否已经有牌灵
+	var current_spirit = card_data.get("spirit", Card.SpiritType.NONE)
 	
-	# 如果点数已经是X，则不能再改点数为X
-	modify_rank_button.disabled = is_rank_wild
-	# 如果花色已经是X，则不能再改花色为X
-	modify_suit_button.disabled = is_suit_wild
-	
-	# 如果两者都是X，则不能修改（虽然这种情况不应该出现）
-	if is_rank_wild and is_suit_wild:
+	# 如果已经有牌灵，则不能再赋予
+	if current_spirit != Card.SpiritType.NONE:
 		modify_rank_button.disabled = true
 		modify_suit_button.disabled = true
+		selected_card_label.text += " （已有牌灵，无法再次赋予）"
+	else:
+		modify_rank_button.disabled = false
+		modify_suit_button.disabled = false
 
 func reset_selection():
 	selected_card_index = -1
-	selected_card_label.text = "请选择要调整为癞子牌的卡牌"
+	selected_card_label.text = "请选择要赋予牌灵的卡牌"
 	modify_rank_button.disabled = true
 	modify_suit_button.disabled = true
 
-# 将点数改为X
+# 赋予数字牌灵
 func _on_modify_rank_pressed():
 	if selected_card_index < 0:
 		return
 	
 	var card_data = deck_data[selected_card_index]
 	
-	# 检查花色是否已经是X
-	if card_data["suit"] == Card.Suit.WILD_X:
-		selected_card_label.text = "❌ 该牌花色已经是X，不能再将点数改为X！"
+	# 检查是否已经有牌灵
+	if card_data.get("spirit", Card.SpiritType.NONE) != Card.SpiritType.NONE:
+		selected_card_label.text = "❌ 该牌已经有牌灵，不能再次赋予！"
 		selected_card_label.add_theme_color_override("font_color", Color.RED)
 		await get_tree().create_timer(1.5).timeout
 		selected_card_label.remove_theme_color_override("font_color")
 		reset_selection()
 		return
 	
-	# 修改点数为X
-	deck_data[selected_card_index]["rank"] = Card.Rank.WILD_X
+	# 赋予数字牌灵
+	if not deck_data[selected_card_index].has("spirit"):
+		deck_data[selected_card_index]["spirit"] = Card.SpiritType.NONE
+	deck_data[selected_card_index]["spirit"] = Card.SpiritType.NUMBER_SPIRIT
 	
 	# 完成修改
 	finish_modification()
 
-# 将花色改为X
+# 赋予花色牌灵
 func _on_modify_suit_pressed():
 	if selected_card_index < 0:
 		return
 	
 	var card_data = deck_data[selected_card_index]
 	
-	# 检查点数是否已经是X
-	if card_data["rank"] == Card.Rank.WILD_X:
-		selected_card_label.text = "❌ 该牌点数已经是X，不能再将花色改为X！"
+	# 检查是否已经有牌灵
+	if card_data.get("spirit", Card.SpiritType.NONE) != Card.SpiritType.NONE:
+		selected_card_label.text = "❌ 该牌已经有牌灵，不能再次赋予！"
 		selected_card_label.add_theme_color_override("font_color", Color.RED)
 		await get_tree().create_timer(1.5).timeout
 		selected_card_label.remove_theme_color_override("font_color")
 		reset_selection()
 		return
 	
-	# 修改花色为X
-	deck_data[selected_card_index]["suit"] = Card.Suit.WILD_X
+	# 赋予花色牌灵
+	if not deck_data[selected_card_index].has("spirit"):
+		deck_data[selected_card_index]["spirit"] = Card.SpiritType.NONE
+	deck_data[selected_card_index]["spirit"] = Card.SpiritType.SUIT_SPIRIT
 	
 	# 完成修改
 	finish_modification()

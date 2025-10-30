@@ -8,12 +8,12 @@ enum Suit {
 	CLUB,     # 梅花
 	DIAMOND,  # 方块
 	JOKER,    # 王
-	WILD_X    # X花色（癞子花色）
+	WILD_X    # X花色（癞子花色，已弃用）
 }
 
 # 点数枚举
 enum Rank {
-	WILD_X = 0,        # X点数（癞子点数）
+	WILD_X = 0,        # X点数（癞子点数，已弃用）
 	TWO = 2,
 	THREE = 3,
 	FOUR = 4,
@@ -31,32 +31,80 @@ enum Rank {
 	BIG_JOKER = 16     # 大王
 }
 
+# 牌灵类型枚举
+enum SpiritType {
+	NONE,          # 无牌灵
+	NUMBER_SPIRIT, # 数字牌灵（红色三角）- 可代替同花色不同数字的牌
+	SUIT_SPIRIT    # 花色牌灵（蓝色三角）- 可代替同数字不同花色的牌
+}
+
 var suit: Suit
 var rank: Rank = Rank.TWO
 var level_rank: int = 2  # 当前级牌，默认从2开始
+var spirit: SpiritType = SpiritType.NONE  # 牌灵类型
 
 func _init(s: Suit, r: Rank):
 	suit = s
 	rank = r
 
-# 检查是否是癞子牌
+# 检查是否是癞子牌（已弃用，保留用于兼容）
 func is_wild() -> bool:
 	return suit == Suit.WILD_X or rank == Rank.WILD_X
 
-# 检查花色是否匹配（考虑癞子）
+# 检查是否有牌灵
+func has_spirit() -> bool:
+	return spirit != SpiritType.NONE
+
+# 检查花色是否匹配（考虑牌灵）
 func suit_matches(target_suit: Suit) -> bool:
+	# 旧系统的癞子兼容
 	if suit == Suit.WILD_X:
 		return true
 	if target_suit == Suit.WILD_X:
 		return true
+	
+	# 花色牌灵可以匹配任意花色
+	if spirit == SpiritType.SUIT_SPIRIT:
+		return true
+	
 	return suit == target_suit
 
-# 检查点数是否匹配（考虑癞子）
+# 检查点数是否匹配（考虑牌灵）
 func rank_matches(target_rank: Rank) -> bool:
+	# 旧系统的癞子兼容
 	if rank == Rank.WILD_X:
 		return true
 	if target_rank == Rank.WILD_X:
 		return true
+	
+	# 数字牌灵可以匹配任意点数
+	if spirit == SpiritType.NUMBER_SPIRIT:
+		return true
+	
+	return rank == target_rank
+
+# 检查花色是否可以用于组合（考虑花色牌灵，但排除炸弹）
+func can_substitute_suit_for(target_suit: Suit, is_bomb_pattern: bool = false) -> bool:
+	# 炸弹不能使用牌灵
+	if is_bomb_pattern:
+		return suit == target_suit
+	
+	# 花色牌灵可以代替同数字的其他花色
+	if spirit == SpiritType.SUIT_SPIRIT and suit != target_suit:
+		return true
+	
+	return suit == target_suit
+
+# 检查点数是否可以用于组合（考虑数字牌灵，但排除炸弹）
+func can_substitute_rank_for(target_rank: Rank, is_bomb_pattern: bool = false) -> bool:
+	# 炸弹不能使用牌灵
+	if is_bomb_pattern:
+		return rank == target_rank
+	
+	# 数字牌灵可以代替同花色的其他数字
+	if spirit == SpiritType.NUMBER_SPIRIT and rank != target_rank:
+		return true
+	
 	return rank == target_rank
 
 # 获取卡牌显示文本

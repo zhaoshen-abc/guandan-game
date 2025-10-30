@@ -241,14 +241,14 @@ static func check_pair_straight(sorted_cards: Array[Card], current_level: int) -
 	
 	return CardPattern.new(PatternType.PAIR_STRAIGHT, sorted_cards, sorted_cards[0].get_weight(current_level))
 
-# 检查是否是同花顺（策划案：5张同花色连续牌）
+# 检查是否是同花顺（策划案：5张同花色连续牌，可使用花色牌灵）
 static func check_straight_flush(sorted_cards: Array[Card], current_level: int) -> CardPattern:
 	# 同花顺必须是5张
 	if sorted_cards.size() != 5:
 		return CardPattern.new(PatternType.INVALID, [])
 	
-	# 检查是否同花（考虑癞子花色）
-	if not are_same_suit_with_wild(sorted_cards):
+	# 检查是否同花（考虑癞子花色和花色牌灵）
+	if not are_same_suit_with_wild(sorted_cards) and not are_same_suit_with_spirit(sorted_cards, true):
 		return CardPattern.new(PatternType.INVALID, [])
 	
 	# 检查是否包含王牌
@@ -343,9 +343,9 @@ static func get_pattern_strength(pattern: CardPattern) -> int:
 			return 12  # 四大天王（最强）
 	return 0
 
-# ===== 癞子牌辅助函数 =====
+# ===== 癞子牌/牌灵辅助函数 =====
 
-# 检查牌组是否是同一点数（考虑癞子）
+# 检查牌组是否是同一点数（考虑癞子和数字牌灵，用于炸弹等）
 static func are_same_rank_with_wild(cards: Array[Card]) -> bool:
 	if cards.is_empty():
 		return false
@@ -361,12 +361,36 @@ static func are_same_rank_with_wild(cards: Array[Card]) -> bool:
 	
 	return true
 
+# 检查牌组是否是同一点数（考虑牌灵，但牌灵不能用于炸弹）
+static func are_same_rank_with_spirit(cards: Array[Card], allow_spirit: bool = true) -> bool:
+	if cards.is_empty():
+		return false
+	
+	# 找到第一个基础点数（非WILD_X且无数字牌灵或allow_spirit=false时）
+	var base_rank: Card.Rank = Card.Rank.WILD_X
+	for card in cards:
+		# 如果是旧系统的WILD_X，跳过
+		if card.rank == Card.Rank.WILD_X:
+			continue
+		
+		# 如果是数字牌灵且允许，可以匹配任意点数
+		if allow_spirit and card.spirit == Card.SpiritType.NUMBER_SPIRIT:
+			continue
+		
+		# 普通牌，检查是否匹配
+		if base_rank == Card.Rank.WILD_X:
+			base_rank = card.rank
+		elif card.rank != base_rank:
+			return false
+	
+	return true
+
 # 从包含癞子的牌组中获取基础点数
 static func get_base_rank_from_wilds(cards: Array[Card]) -> Card.Rank:
 	for card in cards:
-		if card.rank != Card.Rank.WILD_X:
+		if card.rank != Card.Rank.WILD_X and card.spirit != Card.SpiritType.NUMBER_SPIRIT:
 			return card.rank
-	# 如果全是X点数，返回第一张牌的点数
+	# 如果全是X点数或数字牌灵，返回第一张牌的点数
 	return cards[0].rank
 
 # 检查牌组是否是同一花色（考虑癞子）
@@ -385,12 +409,36 @@ static func are_same_suit_with_wild(cards: Array[Card]) -> bool:
 	
 	return true
 
+# 检查牌组是否是同一花色（考虑花色牌灵，但牌灵不能用于炸弹）
+static func are_same_suit_with_spirit(cards: Array[Card], allow_spirit: bool = true) -> bool:
+	if cards.is_empty():
+		return false
+	
+	# 找到第一个基础花色
+	var base_suit: Card.Suit = Card.Suit.WILD_X
+	for card in cards:
+		# 如果是旧系统的WILD_X，跳过
+		if card.suit == Card.Suit.WILD_X:
+			continue
+		
+		# 如果是花色牌灵且允许，可以匹配任意花色
+		if allow_spirit and card.spirit == Card.SpiritType.SUIT_SPIRIT:
+			continue
+		
+		# 普通牌，检查是否匹配
+		if base_suit == Card.Suit.WILD_X:
+			base_suit = card.suit
+		elif card.suit != base_suit:
+			return false
+	
+	return true
+
 # 从包含癞子的牌组中获取基础花色
 static func get_base_suit_from_wilds(cards: Array[Card]) -> Card.Suit:
 	for card in cards:
-		if card.suit != Card.Suit.WILD_X:
+		if card.suit != Card.Suit.WILD_X and card.spirit != Card.SpiritType.SUIT_SPIRIT:
 			return card.suit
-	# 如果全是X花色，返回第一张牌的花色
+	# 如果全是X花色或花色牌灵，返回第一张牌的花色
 	return cards[0].suit
 
 # 检查三带二（考虑癞子）

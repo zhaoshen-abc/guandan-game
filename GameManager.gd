@@ -655,7 +655,7 @@ func initialize_default_deck_config() -> void:
 	for i in range(108):
 		var rank = (i % 13) + 2  # 2-14 (2到A)
 		var suit = int(i / 13) % 4  # 0-3 (4种花色)
-		player_deck_config[i] = {"rank": rank, "suit": suit}
+		player_deck_config[i] = {"rank": rank, "suit": suit, "spirit": Card.SpiritType.NONE}
 	
 	# AI使用默认配置（不需要调整）
 	ai_deck_config = player_deck_config.duplicate(true)
@@ -670,6 +670,7 @@ func apply_deck_config(deck: Array[Card], config: Dictionary) -> void:
 			var card_data = config[i]
 			var rank = card_data["rank"]
 			var suit = card_data["suit"]
+			var spirit = card_data.get("spirit", Card.SpiritType.NONE)
 			
 			# 验证rank和suit的有效性
 			if rank >= Card.Rank.TWO and rank <= Card.Rank.ACE:
@@ -685,6 +686,14 @@ func apply_deck_config(deck: Array[Card], config: Dictionary) -> void:
 				# 无效suit，使用默认值
 				deck[i].suit = (int(i / 13) % 4) as Card.Suit
 				push_warning("Invalid suit value %d for card %d, using default" % [suit, i])
+			
+			# 应用牌灵属性
+			if spirit >= Card.SpiritType.NONE and spirit <= Card.SpiritType.SUIT_SPIRIT:
+				deck[i].spirit = spirit as Card.SpiritType
+			else:
+				# 无效spirit，使用默认值
+				deck[i].spirit = Card.SpiritType.NONE
+				push_warning("Invalid spirit value %d for card %d, using default" % [spirit, i])
 
 # 更新玩家卡组配置
 func update_player_deck_config(new_config: Dictionary) -> void:
@@ -760,7 +769,7 @@ func reset_deck_config() -> void:
 	for i in range(108):
 		var rank = (i % 13) + 2
 		var suit = int(i / 13) % 4
-		player_deck_config[i] = {"rank": rank, "suit": suit}
+		player_deck_config[i] = {"rank": rank, "suit": suit, "spirit": Card.SpiritType.NONE}
 	save_deck_config()
 
 # ========== Design2新增遗物效果函数 ==========
