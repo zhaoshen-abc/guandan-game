@@ -8,6 +8,8 @@ extends Control
 @onready var debug_panel = $DebugPanel
 var debug_show_ai_cards_button: Button
 var gain_energy_button: Button
+var reset_deck_button: Button
+var get_modification_button: Button
 @onready var deck_preview_button = $DeckPreviewButton
 @onready var play_button = $PlayButton
 @onready var pass_button = $PassButton
@@ -101,6 +103,9 @@ func _ready():
 	# 安全获取调试按钮，避免节点路径不同导致报错
 	debug_show_ai_cards_button = get_node_or_null("DebugPanel/VBox/DebugShowAICardsButton")
 	gain_energy_button = get_node_or_null("DebugPanel/VBox/GainEnergyButton")
+	reset_deck_button = get_node_or_null("DebugPanel/VBox/ResetDeckButton")
+	get_modification_button = get_node_or_null("DebugPanel/VBox/GetModificationButton")
+	
 	if debug_show_ai_cards_button:
 		debug_show_ai_cards_button.pressed.connect(_on_debug_show_ai_cards_pressed)
 	else:
@@ -109,6 +114,14 @@ func _ready():
 		gain_energy_button.pressed.connect(_on_gain_energy_pressed)
 	else:
 		push_warning("GainEnergyButton not found under DebugPanel/VBox")
+	if reset_deck_button:
+		reset_deck_button.pressed.connect(_on_reset_deck_pressed)
+	else:
+		push_warning("ResetDeckButton not found under DebugPanel/VBox")
+	if get_modification_button:
+		get_modification_button.pressed.connect(_on_get_modification_pressed)
+	else:
+		push_warning("GetModificationButton not found under DebugPanel/VBox")
 	
 	# 连接武将选择UI信号
 	general_select_ui.general_confirmed.connect(_on_general_confirmed)
@@ -151,6 +164,10 @@ func _ready():
 	initialize_suit_progress_ui()
 	
 	# 能量条已隐藏，只使用数字显示
+	
+	# 调试面板始终可见
+	if debug_panel:
+		debug_panel.visible = true
 
 func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
@@ -285,8 +302,6 @@ func show_stage_select():
 	general_info_panel.visible = false
 	relic_display_ui.visible = true
 	deck_preview_button.visible = false
-	if debug_panel:
-		debug_panel.visible = false
 	
 	# 设置关卡数据
 	stage_select_ui.setup(game_manager.stage_manager)
@@ -310,8 +325,6 @@ func show_game():
 	general_info_panel.visible = true
 	ai_cards_container.visible = false
 	deck_preview_button.visible = true
-	if debug_panel:
-		debug_panel.visible = false
 	relic_display_ui.visible = true
 	
 	# 显示屏幕角落能量显示
@@ -337,8 +350,6 @@ func _on_game_started():
 
 func _on_cards_dealt():
 	ai_cards_container.visible = true
-	if debug_panel:
-		debug_panel.visible = true
 	update_player_cards()
 	update_ai_cards()
 	update_ai_cards_count()
@@ -465,6 +476,28 @@ func _on_gain_energy_pressed():
 	game_manager.energy_gained.emit(100)
 	# 刷新UI
 	update_general_ui()
+
+# 调试按钮：还原卡组到初始状态
+func _on_reset_deck_pressed():
+	game_manager.reset_deck_config()
+	center_info_label.text = "卡组已还原到初始状态！"
+	print("[调试] 卡组已还原到初始状态")
+
+# 调试按钮：获得一次卡组调整机会
+func _on_get_modification_pressed():
+	# 设置一次单牌调整机会
+	game_manager.pending_modifications = 1
+	game_manager.pending_modification_type = CardModification.ModificationType.SINGLE
+	
+	# 显示卡组调整界面
+	card_modification_ui.show_modification(
+		game_manager.player_deck_config,
+		game_manager.pending_modification_type,
+		game_manager.pending_modifications
+	)
+	
+	center_info_label.text = "获得一次卡组调整机会！"
+	print("[调试] 获得一次卡组调整机会")
 
 func _on_card_clicked(card: Card):
 	game_manager.toggle_card_selection(card)
@@ -963,9 +996,8 @@ func activate_sun_quan_skill():
 	# 简化：将目标牌改为King，这是常用的高牌
 	# 实际游戏中可以添加UI让玩家选择要改成什么点数
 	var new_rank = target_card.rank + 1
-	center_info_label.text = "使用江东稳固！准备将一张牌调整为%d" % new_rank
 	if game_manager.current_general.sun_quan_skill(game_manager.player_hand, target_card, new_rank):
-		center_info_label.text = "使用江东稳固！将一张牌调整为K"
+		center_info_label.text = "使用江东稳固！准备将一张牌调整为%d" % new_rank
 		game_manager.sort_player_hand()
 
 # 吕布技能

@@ -88,29 +88,6 @@ offset_bottom = 290.0
 grow_horizontal = 0
 text = "查看卡组"
 
-[node name="DebugPanel" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -229.0
-offset_top = 317.0
-offset_right = -19.0
-offset_bottom = 427.0
-grow_horizontal = 0
-
-[node name="VBox" type="VBoxContainer" parent="DebugPanel"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="DebugShowAICardsButton" type="Button" parent="DebugPanel/VBox"]
-layout_mode = 2
-text = "调试：显示AI牌"
-
-[node name="GainEnergyButton" type="Button" parent="DebugPanel/VBox"]
-layout_mode = 2
-text = "调试：获得100能量"
-
 [node name="CenterInfoLabel" type="Label" parent="."]
 layout_mode = 1
 anchors_preset = 8
@@ -585,3 +562,34 @@ offset_top = 645.0
 offset_right = 1881.0
 offset_bottom = 668.0
 text = "0/10"
+
+[node name="DebugPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -229.0
+offset_top = 317.0
+offset_right = -19.0
+offset_bottom = 517.0
+grow_horizontal = 0
+
+[node name="VBox" type="VBoxContainer" parent="DebugPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DebugShowAICardsButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "调试：显示AI牌"
+
+[node name="GainEnergyButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "调试：获得100能量"
+
+[node name="ResetDeckButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "还原卡组到初始状态"
+
+[node name="GetModificationButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "获得一次卡组调整"
