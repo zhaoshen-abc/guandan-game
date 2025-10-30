@@ -50,39 +50,34 @@ func select_random_cards():
 	for i in range(min(10, available_indices.size())):
 		displayed_cards.append(available_indices[i])
 
-# 显示卡牌
+# 显示卡牌（使用CardButton，两行5列显示）
 func display_cards():
 	# 清除旧的按钮
 	for child in cards_container.get_children():
 		child.queue_free()
 	
-	# 创建卡牌按钮
+	# 创建CardButton显示卡牌
 	for card_idx in displayed_cards:
 		var card_data = deck_data.get(card_idx, {"rank": 2, "suit": 0, "spirit": Card.SpiritType.NONE})
-		var btn = Button.new()
-		btn.custom_minimum_size = Vector2(80, 100)
 		
-		var card_text = get_card_display_text(card_data["rank"], card_data["suit"])
+		# 创建Card对象
+		var card = Card.new(card_data["suit"] as Card.Suit, card_data["rank"] as Card.Rank)
+		card.spirit = card_data.get("spirit", Card.SpiritType.NONE) as Card.SpiritType
 		
-		# 添加牌灵指示
-		var spirit_type = card_data.get("spirit", Card.SpiritType.NONE)
-		if spirit_type == Card.SpiritType.NUMBER_SPIRIT:
-			card_text += " 🔺"  # 红色三角指示
-		elif spirit_type == Card.SpiritType.SUIT_SPIRIT:
-			card_text += " 🔹"  # 蓝色菱形指示
+		# 创建CardButton
+		var card_btn = CardButton.new()
+		card_btn.setup(card)
 		
-		btn.text = card_text
+		# 包装在一个容器中以便添加点击事件
+		var btn_container = Control.new()
+		btn_container.custom_minimum_size = Vector2(CardButton.CARD_WIDTH, CardButton.CARD_HEIGHT)
+		btn_container.mouse_filter = Control.MOUSE_FILTER_STOP
 		
-		# 设置颜色
-		if card_data["suit"] == Card.Suit.HEART or card_data["suit"] == Card.Suit.DIAMOND:
-			btn.add_theme_color_override("font_color", Color.RED)
-		elif card_data["suit"] == Card.Suit.WILD_X or card_data["rank"] == Card.Rank.WILD_X:
-			btn.add_theme_color_override("font_color", Color.ORANGE)
-		elif spirit_type != Card.SpiritType.NONE:
-			btn.add_theme_color_override("font_color", Color(0.8, 0.5, 1.0))  # 紫色表示有牌灵
+		# 连接点击事件
+		card_btn.card_clicked.connect(func(_c): _on_card_selected(card_idx))
 		
-		btn.pressed.connect(_on_card_selected.bind(card_idx))
-		cards_container.add_child(btn)
+		btn_container.add_child(card_btn)
+		cards_container.add_child(btn_container)
 
 # 获取卡牌显示文本
 func get_card_display_text(rank: int, suit: int) -> String:
