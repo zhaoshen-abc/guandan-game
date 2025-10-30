@@ -76,6 +76,18 @@ theme_override_font_sizes/font_size = 24
 text = "AI剩余牌数: 27"
 horizontal_alignment = 1
 
+[node name="DeckPreviewButton" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -150.0
+offset_top = 250.0
+offset_right = -20.0
+offset_bottom = 290.0
+grow_horizontal = 0
+text = "查看卡组"
+
 [node name="DebugPanel" type="PanelContainer" parent="."]
 layout_mode = 1
 anchors_preset = 1

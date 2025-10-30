@@ -8,6 +8,7 @@ extends Control
 @onready var debug_panel = $DebugPanel
 var debug_show_ai_cards_button: Button
 var gain_energy_button: Button
+@onready var deck_preview_button = $DeckPreviewButton
 @onready var play_button = $PlayButton
 @onready var pass_button = $PassButton
 @onready var start_button = $StartButton
@@ -96,6 +97,7 @@ func _ready():
 	restart_button.pressed.connect(_on_restart_button_pressed)
 	quit_button.pressed.connect(_on_quit_button_pressed)
 	active_skill_button.pressed.connect(_on_active_skill_pressed)
+	deck_preview_button.pressed.connect(_on_deck_preview_button_pressed)
 	# 安全获取调试按钮，避免节点路径不同导致报错
 	debug_show_ai_cards_button = get_node_or_null("DebugPanel/VBox/DebugShowAICardsButton")
 	gain_energy_button = get_node_or_null("DebugPanel/VBox/GainEnergyButton")
@@ -244,6 +246,7 @@ func show_menu():
 	general_select_ui.visible = false
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
+	deck_preview_button.visible = false
 	
 	# 隐藏屏幕角落能量显示
 	if energy_display_corner:
@@ -262,6 +265,7 @@ func show_general_select():
 	general_select_ui.visible = true
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
+	deck_preview_button.visible = false
 	
 	# 设置可用的武将
 	general_select_ui.setup_generals(game_manager.unlocked_generals)
@@ -280,6 +284,7 @@ func show_stage_select():
 	stage_select_ui.visible = true
 	general_info_panel.visible = false
 	relic_display_ui.visible = true
+	deck_preview_button.visible = false
 	if debug_panel:
 		debug_panel.visible = false
 	
@@ -304,6 +309,7 @@ func show_game():
 	stage_select_ui.visible = false
 	general_info_panel.visible = true
 	ai_cards_container.visible = false
+	deck_preview_button.visible = true
 	if debug_panel:
 		debug_panel.visible = false
 	relic_display_ui.visible = true
@@ -695,8 +701,12 @@ func _on_deck_preview_closed():
 	# 不需要特殊处理，界面已经自动隐藏了
 	pass
 
-# 卡组预览请求
+# 卡组预览请求（从关卡选择界面）
 func _on_deck_preview_requested():
+	deck_preview_ui.show_deck(game_manager.player_deck_config)
+
+# 卡组预览按钮点击（从对战界面）
+func _on_deck_preview_button_pressed():
 	deck_preview_ui.show_deck(game_manager.player_deck_config)
 
 # 武将选择后
