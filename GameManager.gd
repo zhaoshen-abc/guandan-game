@@ -41,6 +41,9 @@ var stage_manager: StageManager = null
 var player_relics: Array[Relic] = []
 var max_relics: int = 6  # 最多携带6个遗物
 
+# 金币系统
+var player_coins: int = 0  # 玩家持有的金币
+
 # 卡组调整系统
 var card_modifier: CardModification = CardModification.new()
 var pending_modifications: int = 0  # 待使用的调整次数
@@ -91,6 +94,8 @@ signal modification_available(mod_type: CardModification.ModificationType)
 signal energy_gained(amount: int)
 signal suit_progress_changed(suit: Card.Suit, progress: int)
 signal suit_effect_triggered(suit: Card.Suit, effect_description: String)
+signal coins_changed(amount: int)
+signal relic_sold(relic: Relic, coins_gained: int)
 
 func _ready():
 	if ai_player == null:
@@ -893,3 +898,66 @@ func trigger_spade_effect() -> void:
 		var effect_desc = "让对手摸了一张牌"
 		print("[黑桃效果] ", effect_desc)
 		emit_signal("suit_effect_triggered", Card.Suit.SPADE, effect_desc)
+
+# ========== 金币和遗物管理系统 ==========
+
+# 添加金币
+func add_coins(amount: int) -> void:
+	player_coins += amount
+	coins_changed.emit(player_coins)
+	print("[金币系统] 获得金币: ", amount, " 当前金币: ", player_coins)
+
+# 消费金币
+func spend_coins(amount: int) -> bool:
+	if player_coins >= amount:
+		player_coins -= amount
+		coins_changed.emit(player_coins)
+		print("[金币系统] 消费金币: ", amount, " 剩余金币: ", player_coins)
+		return true
+	else:
+		print("[金币系统] 金币不足！需要: ", amount, " 拥有: ", player_coins)
+		return false
+
+# 卖出遗物
+func sell_relic(relic: Relic) -> bool:
+	# 检查是否拥有该遗物
+	var index = player_relics.find(relic)
+	if index < 0:
+		push_warning("尝试卖出未拥有的遗物")
+		return false
+	
+	# 获取售价
+	var sell_price = Relic.get_sell_price(relic.rarity)
+	
+	# 移除遗物
+	player_relics.remove_at(index)
+	
+	# 增加金币
+	add_coins(sell_price)
+	
+	# 发出信号
+	relic_sold.emit(relic, sell_price)
+	
+	print("[遗物系统] 卖出遗物: ", relic.relic_name, " 获得金币: ", sell_price)
+	return true
+
+# 添加遗物（调试用）
+func add_relic(relic_type: Relic.RelicType) -> bool:
+	# 检查是否已满
+	if player_relics.size() >= max_relics:
+		push_warning("遗物槽位已满，无法添加遗物")
+		return false
+	
+	# 检查是否已拥有该遗物
+	for existing_relic in player_relics:
+		if existing_relic.relic_type == relic_type:
+			push_warning("已拥有该遗物，无法重复添加")
+			return false
+	
+	# 创建并添加遗物
+	var new_relic = Relic.new(relic_type)
+	player_relics.append(new_relic)
+	relic_obtained.emit(new_relic)
+	
+	print("[遗物系统] 添加遗物: ", new_relic.relic_name)
+	return true

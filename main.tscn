@@ -274,6 +274,21 @@ offset_right = -20.0
 offset_bottom = 120.0
 grow_horizontal = 0
 
+[node name="CoinDisplayLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 130.0
+offset_right = -20.0
+offset_bottom = 160.0
+grow_horizontal = 0
+theme_override_colors/font_color = Color(1, 0.843137, 0, 1)
+theme_override_font_sizes/font_size = 20
+text = "金币: 0"
+horizontal_alignment = 2
+
 [node name="FloatingTextContainer" type="Control" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -593,6 +608,14 @@ text = "还原卡组到初始状态"
 [node name="GetModificationButton" type="Button" parent="DebugPanel/VBox"]
 layout_mode = 2
 text = "获得一次卡组调整"
+
+[node name="GetRelicButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "调试：获得遗物"
+
+[node name="AddCoinsButton" type="Button" parent="DebugPanel/VBox"]
+layout_mode = 2
+text = "调试：获得100金币"
 
 [node name="GameLogPanel" type="PanelContainer" parent="."]
 layout_mode = 1

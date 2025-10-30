@@ -10,6 +10,11 @@ var debug_show_ai_cards_button: Button
 var gain_energy_button: Button
 var reset_deck_button: Button
 var get_modification_button: Button
+var get_relic_button: Button
+var add_coins_button: Button
+
+# 金币显示UI
+@onready var coin_display_label = $CoinDisplayLabel
 @onready var deck_preview_button = $DeckPreviewButton
 @onready var play_button = $PlayButton
 @onready var pass_button = $PassButton
@@ -115,6 +120,8 @@ func _ready():
 	gain_energy_button = get_node_or_null("DebugPanel/VBox/GainEnergyButton")
 	reset_deck_button = get_node_or_null("DebugPanel/VBox/ResetDeckButton")
 	get_modification_button = get_node_or_null("DebugPanel/VBox/GetModificationButton")
+	get_relic_button = get_node_or_null("DebugPanel/VBox/GetRelicButton")
+	add_coins_button = get_node_or_null("DebugPanel/VBox/AddCoinsButton")
 	
 	if debug_show_ai_cards_button:
 		debug_show_ai_cards_button.pressed.connect(_on_debug_show_ai_cards_pressed)
@@ -132,6 +139,14 @@ func _ready():
 		get_modification_button.pressed.connect(_on_get_modification_pressed)
 	else:
 		push_warning("GetModificationButton not found under DebugPanel/VBox")
+	if get_relic_button:
+		get_relic_button.pressed.connect(_on_get_relic_pressed)
+	else:
+		push_warning("GetRelicButton not found under DebugPanel/VBox")
+	if add_coins_button:
+		add_coins_button.pressed.connect(_on_add_coins_pressed)
+	else:
+		push_warning("AddCoinsButton not found under DebugPanel/VBox")
 	
 	# 连接武将选择UI信号
 	general_select_ui.general_confirmed.connect(_on_general_confirmed)
@@ -160,6 +175,14 @@ func _ready():
 	# 连接能量获得信号
 	game_manager.energy_gained.connect(_on_energy_gained)
 	
+	# 连接金币系统信号
+	game_manager.coins_changed.connect(_on_coins_changed)
+	game_manager.relic_sold.connect(_on_relic_sold)
+	
+	# 设置遗物UI的GameManager引用
+	if relic_display_ui:
+		relic_display_ui.game_manager = game_manager
+	
 	# 加载背景图
 	load_background_image()
 	
@@ -182,6 +205,9 @@ func _ready():
 	# 初始化游戏日志
 	if game_log_panel:
 		game_log_panel.visible = false  # 初始隐藏，游戏开始后显示
+	
+	# 初始化金币显示
+	update_coin_display()
 
 func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
@@ -278,6 +304,10 @@ func show_menu():
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
 	deck_preview_button.visible = false
+	if relic_display_ui:
+		relic_display_ui.visible = false
+	if coin_display_label:
+		coin_display_label.visible = false
 	
 	# 隐藏屏幕角落能量显示
 	if energy_display_corner:
@@ -301,6 +331,10 @@ func show_general_select():
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
 	deck_preview_button.visible = false
+	if relic_display_ui:
+		relic_display_ui.visible = false
+	if coin_display_label:
+		coin_display_label.visible = false
 	
 	# 设置可用的武将
 	general_select_ui.setup_generals(game_manager.unlocked_generals)
@@ -318,8 +352,11 @@ func show_stage_select():
 	general_select_ui.visible = false
 	stage_select_ui.visible = true
 	general_info_panel.visible = false
-	relic_display_ui.visible = true
+	if relic_display_ui:
+		relic_display_ui.visible = true
 	deck_preview_button.visible = false
+	if coin_display_label:
+		coin_display_label.visible = true
 	
 	# 设置关卡数据
 	stage_select_ui.setup(game_manager.stage_manager)
@@ -343,7 +380,10 @@ func show_game():
 	general_info_panel.visible = true
 	ai_cards_container.visible = false
 	deck_preview_button.visible = true
-	relic_display_ui.visible = true
+	if relic_display_ui:
+		relic_display_ui.visible = true
+	if coin_display_label:
+		coin_display_label.visible = true
 	
 	# 显示屏幕角落能量显示
 	if energy_display_corner:
@@ -1133,7 +1173,6 @@ func initialize_suit_progress_ui():
 # 花色进度变化时更新UI
 func _on_suit_progress_changed(suit: Card.Suit, progress: int):
 	var max_value = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
-	print("_on_suit_progress_changed!!!")
 	match suit:
 		Card.Suit.HEART:
 			if heart_bar:
@@ -1215,3 +1254,102 @@ func clear_game_log():
 			label.queue_free()
 	
 	log_entries.clear()
+
+# ========== 金币系统 ==========
+
+# 更新金币显示
+func update_coin_display():
+	if coin_display_label:
+		coin_display_label.text = "金币: " + str(game_manager.player_coins)
+
+# 金币变化时
+func _on_coins_changed(amount: int):
+	update_coin_display()
+
+# 遗物卖出时
+func _on_relic_sold(relic: Relic, coins_gained: int):
+	center_info_label.text = "卖出遗物 " + relic.relic_name + "，获得 " + str(coins_gained) + " 金币"
+	update_coin_display()
+	update_relic_ui()
+
+# ========== 调试功能 ==========
+
+# 调试按钮：获得遗物
+func _on_get_relic_pressed():
+	# 创建遗物选择对话框
+	show_relic_selection_dialog()
+
+# 调试按钮：获得100金币
+func _on_add_coins_pressed():
+	game_manager.add_coins(100)
+	center_info_label.text = "获得100金币！"
+	print("[调试] 获得100金币")
+
+# 显示遗物选择对话框
+func show_relic_selection_dialog():
+	var popup = PopupMenu.new()
+	popup.name = "RelicSelectionPopup"
+	add_child(popup)
+	
+	# 添加所有遗物类型
+	var relic_types = [
+		# 旧遗物
+		Relic.RelicType.BRONZE_TOKEN,
+		Relic.RelicType.CLOTH_WRISTBAND,
+		Relic.RelicType.RED_HARE,
+		Relic.RelicType.JIANGDONG_SHIP,
+		Relic.RelicType.ZHUGE_CROSSBOW,
+		Relic.RelicType.WEI_KING_SEAL,
+		Relic.RelicType.BAGUA_ARRAY,
+		Relic.RelicType.BRONZE_SPARROW,
+		# Design2新增遗物
+		Relic.RelicType.SUIT_CALIBRATOR,
+		Relic.RelicType.NUMBER_ADJUSTER,
+		Relic.RelicType.PERSPECTIVE_LENS,
+		Relic.RelicType.BOMB_AMPLIFIER,
+		Relic.RelicType.CARD_CONVERTER,
+		Relic.RelicType.STRAIGHT_CONNECTOR,
+		Relic.RelicType.SINGLE_ENHANCER,
+		Relic.RelicType.MEMORY_FRAGMENT,
+		Relic.RelicType.BOMB_DETECTOR,
+		Relic.RelicType.PATTERN_SOLIDIFIER
+	]
+	
+	for i in range(relic_types.size()):
+		var relic_type = relic_types[i]
+		var relic_name = Relic.get_relic_name(relic_type)
+		var rarity = Relic.get_relic_rarity(relic_type)
+		var rarity_text = ""
+		match rarity:
+			Relic.Rarity.WHITE:
+				rarity_text = "[白]"
+			Relic.Rarity.BLUE:
+				rarity_text = "[蓝]"
+			Relic.Rarity.PURPLE:
+				rarity_text = "[紫]"
+			Relic.Rarity.GOLD:
+				rarity_text = "[金]"
+		
+		popup.add_item(rarity_text + " " + relic_name, i)
+	
+	# 连接选择信号
+	popup.id_pressed.connect(func(id):
+		var selected_type = relic_types[id]
+		if game_manager.add_relic(selected_type):
+			var relic_name = Relic.get_relic_name(selected_type)
+			center_info_label.text = "获得遗物: " + relic_name
+			update_relic_ui()
+		else:
+			center_info_label.text = "无法添加遗物（槽位已满或已拥有）"
+		popup.queue_free()
+	)
+	
+	# 显示在鼠标位置
+	popup.position = get_viewport().get_mouse_position()
+	popup.popup()
+	
+	# 设置弹窗在关闭时自动删除
+	popup.popup_hide.connect(func():
+		if is_instance_valid(popup):
+			popup.queue_free()
+	)

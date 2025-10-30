@@ -12,6 +12,9 @@ const MAX_RELICS = 6
 var relic_slots: Array[Control] = []
 var current_relics: Array[Relic] = []
 var current_tooltip_index: int = -1  # 当前显示tooltip的遗物索引
+var game_manager: Node = null  # GameManager引用
+
+signal relic_sell_requested(relic: Relic)
 
 func _ready():
 	# 创建6个遗物槽位
@@ -22,6 +25,9 @@ func _ready():
 	
 	# 初始化tooltip为隐藏
 	tooltip_panel.visible = false
+	
+	# 设置tooltip为顶层显示，避免被其他UI遮挡
+	tooltip_panel.top_level = true
 
 # 创建单个遗物槽位
 func create_relic_slot(index: int) -> Control:
@@ -47,6 +53,7 @@ func create_relic_slot(index: int) -> Control:
 	# 鼠标事件
 	slot.mouse_entered.connect(_on_slot_mouse_entered.bind(index))
 	slot.mouse_exited.connect(_on_slot_mouse_exited)
+	slot.gui_input.connect(_on_slot_gui_input.bind(index))
 	
 	return slot
 
@@ -100,7 +107,10 @@ func _on_slot_mouse_entered(index: int):
 	
 	# 显示tooltip
 	tooltip_name.text = relic.relic_name
-	tooltip_description.text = relic.description
+	
+	# 添加售价信息到描述
+	var sell_price = Relic.get_sell_price(relic.rarity)
+	tooltip_description.text = relic.description + "\n\n[右键点击卖出，获得 " + str(sell_price) + " 金币]"
 	
 	# 显示品质
 	var rarity_text = ""
@@ -170,3 +180,23 @@ func clear_relics():
 	current_relics.clear()
 	update_relics(current_relics)
 
+# 处理槽位点击事件（右键卖出）
+func _on_slot_gui_input(event: InputEvent, index: int):
+	if index >= current_relics.size():
+		return
+	
+	# 检测右键点击
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			var relic = current_relics[index]
+			
+			# 如果有 GameManager 引用，直接卖出
+			if game_manager:
+				var sell_price = Relic.get_sell_price(relic.rarity)
+				if game_manager.sell_relic(relic):
+					# 卖出成功，更新显示
+					update_relics(game_manager.player_relics)
+					print("[遗物UI] 卖出遗物: ", relic.relic_name, " 获得金币: ", sell_price)
+			else:
+				# 否则发出信号
+				relic_sell_requested.emit(relic)

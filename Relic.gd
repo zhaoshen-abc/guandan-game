@@ -166,6 +166,19 @@ static func get_rarity_color(relic_rarity: Rarity) -> Color:
 			return Color(1.0, 0.8, 0.0)  # 金色
 	return Color.WHITE
 
+# 获取遗物售价（根据品质）
+static func get_sell_price(relic_rarity: Rarity) -> int:
+	match relic_rarity:
+		Rarity.WHITE:
+			return 10  # 白色遗物售价10金币
+		Rarity.BLUE:
+			return 30  # 蓝色遗物售价30金币
+		Rarity.PURPLE:
+			return 60  # 紫色遗物售价60金币
+		Rarity.GOLD:
+			return 100  # 金色遗物售价100金币
+	return 10
+
 # 应用遗物效果（开局时）
 func apply_start_effect(game_state: Dictionary) -> void:
 	match relic_type:
