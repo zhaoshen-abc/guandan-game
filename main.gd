@@ -48,6 +48,12 @@ var add_coins_button: Button
 # 遗物显示UI
 @onready var relic_display_ui = $RelicDisplayUI
 
+# 存档选择UI
+@onready var save_slot_ui = $SaveSlotUI
+
+# 主菜单UI
+@onready var main_menu_ui = $MainMenuUI
+
 # 武将技能UI
 @onready var general_info_panel = $GeneralInfoPanel
 @onready var floating_text_container = $FloatingTextContainer
@@ -184,6 +190,17 @@ func _ready():
 	game_manager.coins_changed.connect(_on_coins_changed)
 	game_manager.relic_sold.connect(_on_relic_sold)
 	
+	# 连接存档选择UI信号
+	if save_slot_ui:
+		save_slot_ui.save_selected.connect(_on_save_slot_selected)
+		save_slot_ui.back_pressed.connect(_on_save_slot_back)
+	
+	# 连接主菜单UI信号
+	if main_menu_ui:
+		main_menu_ui.new_game_pressed.connect(_on_main_menu_new_game)
+		main_menu_ui.continue_game_pressed.connect(_on_main_menu_continue)
+		main_menu_ui.quit_pressed.connect(_on_main_menu_quit)
+	
 	# 设置遗物UI的GameManager引用
 	if relic_display_ui:
 		relic_display_ui.game_manager = game_manager
@@ -191,8 +208,8 @@ func _ready():
 	# 加载背景图
 	load_background_image()
 	
-	# 初始化UI
-	show_menu()
+	# 初始化UI - 显示主菜单
+	show_main_menu()
 	
 	# 初始化遗物UI
 	if relic_display_ui:
@@ -298,6 +315,68 @@ func select_cards_in_rect() -> void:
 	
 	update_card_selection()
 
+func show_main_menu():
+	"""显示主菜单"""
+	start_button.visible = false
+	play_button.visible = false
+	pass_button.visible = false
+	player_cards_container.visible = false
+	ai_cards_count_label.visible = false
+	center_info_label.visible = false
+	last_played_label.visible = false
+	error_label.visible = false
+	game_over_panel.visible = false
+	general_select_ui.visible = false
+	stage_select_ui.visible = false
+	general_info_panel.visible = false
+	deck_preview_button.visible = false
+	if relic_display_ui:
+		relic_display_ui.visible = false
+	if coin_display_label:
+		coin_display_label.visible = false
+	if energy_display_corner:
+		energy_display_corner.visible = false
+	if game_log_panel:
+		game_log_panel.visible = false
+	if save_slot_ui:
+		save_slot_ui.visible = false
+	
+	# 显示主菜单UI
+	if main_menu_ui:
+		main_menu_ui.visible = true
+		main_menu_ui.update_continue_button()
+
+func show_save_slot_select():
+	"""显示存档选择界面"""
+	start_button.visible = false
+	play_button.visible = false
+	pass_button.visible = false
+	player_cards_container.visible = false
+	ai_cards_count_label.visible = false
+	center_info_label.visible = false
+	last_played_label.visible = false
+	error_label.visible = false
+	game_over_panel.visible = false
+	general_select_ui.visible = false
+	stage_select_ui.visible = false
+	general_info_panel.visible = false
+	deck_preview_button.visible = false
+	if main_menu_ui:
+		main_menu_ui.visible = false
+	if relic_display_ui:
+		relic_display_ui.visible = false
+	if coin_display_label:
+		coin_display_label.visible = false
+	if energy_display_corner:
+		energy_display_corner.visible = false
+	if game_log_panel:
+		game_log_panel.visible = false
+	
+	# 显示存档选择UI
+	if save_slot_ui:
+		save_slot_ui.visible = true
+		save_slot_ui.refresh_slots()
+
 func show_menu():
 	start_button.visible = true
 	play_button.visible = false
@@ -312,6 +391,10 @@ func show_menu():
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
 	deck_preview_button.visible = false
+	if save_slot_ui:
+		save_slot_ui.visible = false
+	if main_menu_ui:
+		main_menu_ui.visible = false
 	if relic_display_ui:
 		relic_display_ui.visible = false
 	if coin_display_label:
@@ -339,6 +422,10 @@ func show_general_select():
 	stage_select_ui.visible = false
 	general_info_panel.visible = false
 	deck_preview_button.visible = false
+	if save_slot_ui:
+		save_slot_ui.visible = false
+	if main_menu_ui:
+		main_menu_ui.visible = false
 	if relic_display_ui:
 		relic_display_ui.visible = false
 	if coin_display_label:
@@ -360,6 +447,10 @@ func show_stage_select():
 	general_select_ui.visible = false
 	stage_select_ui.visible = true
 	general_info_panel.visible = false
+	if save_slot_ui:
+		save_slot_ui.visible = false
+	if main_menu_ui:
+		main_menu_ui.visible = false
 	if relic_display_ui:
 		relic_display_ui.visible = true
 	deck_preview_button.visible = false
@@ -701,7 +792,7 @@ func _on_restart_button_pressed():
 func _on_quit_button_pressed():
 	# 返回主菜单
 	game_over_panel.visible = false
-	show_menu()
+	show_main_menu()
 
 # 武将选择确认
 func _on_general_confirmed(general_type: General.GeneralType):
@@ -715,6 +806,9 @@ func _on_stage_selected(stage: Stage):
 
 # 关卡选择返回
 func _on_stage_select_back():
+	# 保存当前进度
+	game_manager.auto_save()
+	# 返回武将选择
 	show_general_select()
 
 # 关卡完成
@@ -1476,3 +1570,46 @@ func update_suit_tooltip_position():
 	new_pos.y = max(10, new_pos.y)
 	
 	suit_tooltip_panel.position = new_pos
+
+# ========== 存档系统回调 ==========
+
+# 存档槽位选择
+func _on_save_slot_selected(slot_id: int, is_new_game: bool):
+	if is_new_game:
+		# 新建游戏
+		game_manager.new_game_from_slot(slot_id)
+		show_general_select()
+	else:
+		# 加载游戏
+		if game_manager.load_game(slot_id):
+			# 根据当前状态决定显示哪个界面
+			if game_manager.current_general:
+				# 已选择武将，显示关卡选择界面
+				show_stage_select()
+			else:
+				# 未选择武将，显示武将选择界面
+				show_general_select()
+		else:
+			# 加载失败
+			push_error("加载存档失败")
+
+# 存档选择界面返回
+func _on_save_slot_back():
+	# 返回主菜单
+	show_main_menu()
+
+# ========== 主菜单回调 ==========
+
+# 主菜单：新游戏
+func _on_main_menu_new_game():
+	# 显示存档选择界面（用于选择新建存档的槽位）
+	show_save_slot_select()
+
+# 主菜单：继续游戏
+func _on_main_menu_continue():
+	# 显示存档选择界面（用于选择要继续的存档）
+	show_save_slot_select()
+
+# 主菜单：退出游戏
+func _on_main_menu_quit():
+	get_tree().quit()

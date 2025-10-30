@@ -13,6 +13,9 @@ enum GameState {
 var state: GameState = GameState.MENU
 var current_level: int = 2
 
+# 存档系统
+var current_save_slot: int = -1  # 当前使用的存档槽位（-1表示未选择）
+
 # 玩家相关
 var player_hand: Array[Card] = []
 var player_deck: Array[Card] = []  # 玩家的独立牌库（补充牌堆）
@@ -123,6 +126,9 @@ func select_general(general_type: General.GeneralType) -> void:
 	current_general = General.new(general_type)
 	general_selected.emit(current_general)
 	state = GameState.STAGE_SELECT
+	
+	# 自动保存进度
+	auto_save()
 
 # 选择关卡并开始游戏
 func select_stage_by_object(stage: Stage) -> void:
@@ -443,6 +449,9 @@ func end_game(winner: int) -> void:
 			stage_manager.save_progress()
 			stages_cleared += 1
 		
+		# 自动保存游戏进度
+		auto_save()
+		
 		# 进入奖励结算
 		if current_stage:
 			stage_completed.emit(current_stage.rewards)
@@ -650,18 +659,43 @@ func return_to_menu() -> void:
 # ========== 卡组配置系统 ==========
 
 # 初始化默认卡组配置
-func initialize_default_deck_config() -> void:
+func initialize_default_deck_config(load_saved: bool = true) -> void:
 	# 玩家默认卡组：2副标准扑克牌（108张）
-	for i in range(108):
-		var rank = (i % 13) + 2  # 2-14 (2到A)
-		var suit = int(i / 13) % 4  # 0-3 (4种花色)
-		player_deck_config[i] = {"rank": rank, "suit": suit, "spirit": Card.SpiritType.NONE}
+	var card_index = 0
+	
+	# 创建两副牌（108张）
+	for deck_num in range(2):
+		# 每副牌52张 + 2张王
+		for suit in [Card.Suit.SPADE, Card.Suit.HEART, Card.Suit.CLUB, Card.Suit.DIAMOND]:
+			for rank in range(Card.Rank.TWO, Card.Rank.ACE + 1):
+				player_deck_config[card_index] = {
+					"rank": rank,
+					"suit": suit,
+					"spirit": Card.SpiritType.NONE
+				}
+				card_index += 1
+		
+		# 添加大小王
+		player_deck_config[card_index] = {
+			"rank": Card.Rank.SMALL_JOKER,
+			"suit": Card.Suit.JOKER,
+			"spirit": Card.SpiritType.NONE
+		}
+		card_index += 1
+		
+		player_deck_config[card_index] = {
+			"rank": Card.Rank.BIG_JOKER,
+			"suit": Card.Suit.JOKER,
+			"spirit": Card.SpiritType.NONE
+		}
+		card_index += 1
 	
 	# AI使用默认配置（不需要调整）
 	ai_deck_config = player_deck_config.duplicate(true)
 	
-	# 尝试加载保存的配置
-	load_deck_config()
+	# 如果需要，尝试加载保存的配置
+	if load_saved:
+		load_deck_config()
 
 # 应用卡组配置到实际牌堆
 func apply_deck_config(deck: Array[Card], config: Dictionary) -> void:
@@ -766,10 +800,35 @@ func validate_deck_config(config: Dictionary) -> bool:
 
 # 重置卡组配置
 func reset_deck_config() -> void:
-	for i in range(108):
-		var rank = (i % 13) + 2
-		var suit = int(i / 13) % 4
-		player_deck_config[i] = {"rank": rank, "suit": suit, "spirit": Card.SpiritType.NONE}
+	var card_index = 0
+	
+	# 创建两副牌（108张）
+	for deck_num in range(2):
+		# 每副牌52张 + 2张王
+		for suit in [Card.Suit.SPADE, Card.Suit.HEART, Card.Suit.CLUB, Card.Suit.DIAMOND]:
+			for rank in range(Card.Rank.TWO, Card.Rank.ACE + 1):
+				player_deck_config[card_index] = {
+					"rank": rank,
+					"suit": suit,
+					"spirit": Card.SpiritType.NONE
+				}
+				card_index += 1
+		
+		# 添加大小王
+		player_deck_config[card_index] = {
+			"rank": Card.Rank.SMALL_JOKER,
+			"suit": Card.Suit.JOKER,
+			"spirit": Card.SpiritType.NONE
+		}
+		card_index += 1
+		
+		player_deck_config[card_index] = {
+			"rank": Card.Rank.BIG_JOKER,
+			"suit": Card.Suit.JOKER,
+			"spirit": Card.SpiritType.NONE
+		}
+		card_index += 1
+	
 	save_deck_config()
 
 # ========== Design2新增遗物效果函数 ==========
@@ -1174,3 +1233,34 @@ func add_relic(relic_type: Relic.RelicType) -> bool:
 	
 	print("[遗物系统] 添加遗物: ", new_relic.relic_name)
 	return true
+
+# ========== 存档系统 ==========
+
+# 自动保存游戏
+func auto_save() -> void:
+	if current_save_slot < 0:
+		return  # 没有选择存档槽位，不保存
+	
+	SaveSystem.save_game(current_save_slot, self)
+
+# 手动保存游戏
+func save_game() -> bool:
+	if current_save_slot < 0:
+		push_warning("没有选择存档槽位")
+		return false
+	
+	return SaveSystem.save_game(current_save_slot, self)
+
+# 加载游戏
+func load_game(slot_id: int) -> bool:
+	if SaveSystem.load_game(slot_id, self):
+		current_save_slot = slot_id
+		return true
+	return false
+
+# 新建游戏
+func new_game_from_slot(slot_id: int) -> void:
+	SaveSystem.new_game(self)
+	current_save_slot = slot_id
+	# 保存初始状态
+	auto_save()

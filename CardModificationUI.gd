@@ -77,7 +77,9 @@ func display_deck():
 	
 	# 按索引显示卡组（108张牌）
 	for i in range(108):
-		var card_data = deck_config.get(i, {"rank": (i % 13) + 2, "suit": int(i / 13) % 4})
+		if not deck_config.has(i):
+			continue  # 跳过不存在的卡牌
+		var card_data = deck_config[i]
 		var btn = Button.new()
 		btn.custom_minimum_size = Vector2(60, 80)
 		

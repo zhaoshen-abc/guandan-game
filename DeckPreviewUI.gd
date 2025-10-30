@@ -23,7 +23,9 @@ func display_deck_stats(deck_config: Dictionary):
 	# 统计各点数的数量
 	var rank_counts = {}
 	for i in range(108):
-		var card_data = deck_config.get(i, {"rank": (i % 13) + 2, "suit": int(i / 13) % 4})
+		if not deck_config.has(i):
+			continue  # 跳过不存在的卡牌
+		var card_data = deck_config[i]
 		var rank = card_data["rank"]
 		rank_counts[rank] = rank_counts.get(rank, 0) + 1
 	
@@ -60,7 +62,9 @@ func display_deck_cards_with_buttons(deck_config: Dictionary):
 	# 创建所有Card对象
 	var all_cards: Array[Card] = []
 	for i in range(108):
-		var card_data = deck_config.get(i, {"rank": (i % 13) + 2, "suit": int(i / 13) % 4, "spirit": Card.SpiritType.NONE})
+		if not deck_config.has(i):
+			continue  # 跳过不存在的卡牌
+		var card_data = deck_config[i]
 		var card = Card.new(card_data["suit"] as Card.Suit, card_data["rank"] as Card.Rank)
 		card.spirit = card_data.get("spirit", Card.SpiritType.NONE) as Card.SpiritType
 		all_cards.append(card)

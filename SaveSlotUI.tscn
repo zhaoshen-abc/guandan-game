@@ -1,0 +1,226 @@
+[gd_scene load_steps=2 format=3 uid="uid://crcym07wklcea"]
+
+[ext_resource type="Script" path="res://SaveSlotUI.gd" id="1"]
+
+[node name="SaveSlotUI" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.8)
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -400.0
+offset_top = -300.0
+offset_right = 400.0
+offset_bottom = 300.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "选择存档"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="Panel/VBox"]
+layout_mode = 2
+
+[node name="SaveSlotsContainer" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 15
+
+[node name="Slot0" type="PanelContainer" parent="Panel/VBox/SaveSlotsContainer"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot0"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="SlotInfo" type="VBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot0/HBox"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SlotTitle" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot0/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "存档 1"
+
+[node name="SlotDetails" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot0/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "空存档"
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot0/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SelectButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot0/HBox/Buttons"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "新建"
+
+[node name="DeleteButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot0/HBox/Buttons"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="Slot1" type="PanelContainer" parent="Panel/VBox/SaveSlotsContainer"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot1"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="SlotInfo" type="VBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot1/HBox"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SlotTitle" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot1/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "存档 2"
+
+[node name="SlotDetails" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot1/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "空存档"
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot1/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SelectButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot1/HBox/Buttons"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "新建"
+
+[node name="DeleteButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot1/HBox/Buttons"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="Slot2" type="PanelContainer" parent="Panel/VBox/SaveSlotsContainer"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot2"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="SlotInfo" type="VBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot2/HBox"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SlotTitle" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot2/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "存档 3"
+
+[node name="SlotDetails" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot2/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "空存档"
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot2/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SelectButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot2/HBox/Buttons"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "新建"
+
+[node name="DeleteButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot2/HBox/Buttons"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="Slot3" type="PanelContainer" parent="Panel/VBox/SaveSlotsContainer"]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="HBox" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot3"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="SlotInfo" type="VBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot3/HBox"]
+custom_minimum_size = Vector2(500, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="SlotTitle" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot3/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "存档 4"
+
+[node name="SlotDetails" type="Label" parent="Panel/VBox/SaveSlotsContainer/Slot3/HBox/SlotInfo"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.8, 1)
+theme_override_font_sizes/font_size = 14
+text = "空存档"
+
+[node name="Buttons" type="HBoxContainer" parent="Panel/VBox/SaveSlotsContainer/Slot3/HBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SelectButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot3/HBox/Buttons"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+text = "新建"
+
+[node name="DeleteButton" type="Button" parent="Panel/VBox/SaveSlotsContainer/Slot3/HBox/Buttons"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+disabled = true
+text = "删除"
+
+[node name="HSeparator2" type="HSeparator" parent="Panel/VBox"]
+layout_mode = 2
+
+[node name="BackButton" type="Button" parent="Panel/VBox"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "返回"
+
+[node name="ConfirmDialog" type="ConfirmationDialog" parent="."]
+title = "删除存档"
+initial_position = 2
+size = Vector2i(400, 150)
+dialog_text = "确定要删除这个存档吗？此操作不可恢复。"
+ok_button_text = "删除"
+cancel_button_text = "取消"
+
