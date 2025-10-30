@@ -57,6 +57,16 @@ var gain_energy_button: Button
 @onready var energy_value_label = $GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox/EnergyValueLabel
 @onready var energy_max_label = $GeneralInfoPanel/VBoxContainer/EnergyDisplay/EnergyVBox/EnergyMaxLabel
 
+# 花色进度UI
+@onready var heart_bar = $"SuitProgressPanel_VBox_HeartRow#HeartBar"
+@onready var heart_value_label = $"SuitProgressPanel_VBox_HeartRow#HeartValueLabel"
+@onready var spade_bar = $"SuitProgressPanel_VBox_SpadeRow#SpadeBar"
+@onready var spade_value_label = $"SuitProgressPanel_VBox_SpadeRow#SpadeValueLabel"
+@onready var diamond_bar = $"SuitProgressPanel_VBox_DiamondRow#DiamondBar"
+@onready var diamond_value_label = $"SuitProgressPanel_VBox_DiamondRow#DiamondValueLabel"
+@onready var club_bar = $"SuitProgressPanel_VBox_ClubRow#ClubBar"
+@onready var club_value_label = $"SuitProgressPanel_VBox_ClubRow#ClubValueLabel"
+
 var card_buttons: Array[CardButton] = []
 var ai_card_buttons: Array[CardButton] = []
 
@@ -77,6 +87,7 @@ func _ready():
 	game_manager.game_over.connect(_on_game_over)
 	game_manager.general_selected.connect(_on_general_selected)
 	game_manager.stage_completed.connect(_on_stage_completed)
+	game_manager.suit_progress_changed.connect(_on_suit_progress_changed)
 	
 	# 连接按钮信号
 	start_button.pressed.connect(_on_start_button_pressed)
@@ -133,6 +144,9 @@ func _ready():
 	# 初始化遗物UI
 	if relic_display_ui:
 		relic_display_ui.update_relics(game_manager.player_relics)
+	
+	# 初始化花色进度UI
+	initialize_suit_progress_ui()
 	
 	# 能量条已隐藏，只使用数字显示
 
@@ -311,6 +325,9 @@ func _on_start_button_pressed():
 func _on_game_started():
 	show_game()
 	center_info_label.text = "游戏开始！"
+	
+	# 重置花色进度UI
+	initialize_suit_progress_ui()
 
 func _on_cards_dealt():
 	ai_cards_container.visible = true
@@ -1007,3 +1024,57 @@ func _on_energy_gained(amount: int):
 		color = Color(0.5, 1, 0.5)  # 浅绿色：少量能量
 	
 	floating_text.setup("+%d 能量" % amount, start_pos, color)
+
+# 初始化花色进度UI
+func initialize_suit_progress_ui():
+	var max_value = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	
+	# 设置所有进度条的最大值
+	if heart_bar:
+		heart_bar.max_value = max_value
+		heart_bar.value = 0
+	if spade_bar:
+		spade_bar.max_value = max_value
+		spade_bar.value = 0
+	if diamond_bar:
+		diamond_bar.max_value = max_value
+		diamond_bar.value = 0
+	if club_bar:
+		club_bar.max_value = max_value
+		club_bar.value = 0
+	
+	# 初始化显示文本
+	if heart_value_label:
+		heart_value_label.text = "0/%d" % max_value
+	if spade_value_label:
+		spade_value_label.text = "0/%d" % max_value
+	if diamond_value_label:
+		diamond_value_label.text = "0/%d" % max_value
+	if club_value_label:
+		club_value_label.text = "0/%d" % max_value
+
+# 花色进度变化时更新UI
+func _on_suit_progress_changed(suit: Card.Suit, progress: int):
+	var max_value = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	print("_on_suit_progress_changed!!!")
+	match suit:
+		Card.Suit.HEART:
+			if heart_bar:
+				heart_bar.value = progress
+			if heart_value_label:
+				heart_value_label.text = "%d/%d" % [progress, max_value]
+		Card.Suit.SPADE:
+			if spade_bar:
+				spade_bar.value = progress
+			if spade_value_label:
+				spade_value_label.text = "%d/%d" % [progress, max_value]
+		Card.Suit.DIAMOND:
+			if diamond_bar:
+				diamond_bar.value = progress
+			if diamond_value_label:
+				diamond_value_label.text = "%d/%d" % [progress, max_value]
+		Card.Suit.CLUB:
+			if club_bar:
+				club_bar.value = progress
+			if club_value_label:
+				club_value_label.text = "%d/%d" % [progress, max_value]

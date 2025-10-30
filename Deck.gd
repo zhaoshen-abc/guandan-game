@@ -22,12 +22,26 @@ static func create_deck() -> Array[Card]:
 static func shuffle(cards: Array[Card]) -> void:
 	cards.shuffle()
 
-# 发牌（从独立牌库发牌）
-static func deal_from_deck(deck: Array[Card], cards_count: int) -> Array[Card]:
+# 发牌（从独立牌库随机发牌）
+# randomness: 随机范围参数，从牌堆最后N张中随机选择，默认50张（较大的随机性）
+static func deal_from_deck(deck: Array[Card], cards_count: int, randomness: int = 50) -> Array[Card]:
 	var hand: Array[Card] = []
 	
 	for i in range(min(cards_count, deck.size())):
-		hand.append(deck.pop_back())
+		if deck.size() == 0:
+			break
+		
+		# 计算实际随机范围（不超过剩余牌数）
+		var actual_range = min(randomness, deck.size())
+		
+		# 从牌堆的最后actual_range张牌中随机选择一张
+		var random_offset = randi() % actual_range
+		var selected_index = deck.size() - 1 - random_offset
+		
+		# 取出选中的牌
+		var selected_card = deck[selected_index]
+		deck.remove_at(selected_index)
+		hand.append(selected_card)
 	
 	return hand
 

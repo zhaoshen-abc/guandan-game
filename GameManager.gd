@@ -70,6 +70,14 @@ var total_games_won: int = 0
 var total_straights_played: int = 0
 var straight_suppressed_count: int = 0  # 用顺子压制的次数
 
+# 花色进度系统
+var suit_progress: Dictionary = {
+	Card.Suit.SPADE: 0,
+	Card.Suit.HEART: 0,
+	Card.Suit.CLUB: 0,
+	Card.Suit.DIAMOND: 0
+}
+
 signal game_started
 signal cards_dealt
 signal turn_changed(player_index: int)
@@ -81,6 +89,7 @@ signal relic_obtained(relic: Relic)
 signal event_triggered(event: RandomEvent)
 signal modification_available(mod_type: CardModification.ModificationType)
 signal energy_gained(amount: int)
+signal suit_progress_changed(suit: Card.Suit, progress: int)
 
 func _ready():
 	if ai_player == null:
@@ -160,6 +169,12 @@ func start_game() -> void:
 	last_pattern = CardPattern.new(CardPattern.PatternType.INVALID, [])
 	selected_cards.clear()
 	
+	# 重置花色进度
+	suit_progress[Card.Suit.SPADE] = 0
+	suit_progress[Card.Suit.HEART] = 0
+	suit_progress[Card.Suit.CLUB] = 0
+	suit_progress[Card.Suit.DIAMOND] = 0
+	
 	# 随机决定先手（根据关卡设置或遗物）
 	if has_relic(Relic.RelicType.RED_HARE):
 		current_turn = 0  # 赤兔马：玩家先手
@@ -223,6 +238,16 @@ func player_play_cards() -> bool:
 		
 		# 发送能量获得信号（用于显示浮动文字）
 		emit_signal("energy_gained", energy_gain)
+	
+	# 计算并增加花色进度
+	var suit_progress_gains = EnergyConfig.calculate_suit_progress(selected_cards)
+	for suit in suit_progress_gains:
+		var gain = suit_progress_gains[suit]
+		suit_progress[suit] += gain
+		print("[花色进度] ", Card.get_suit_name(suit), " 进度 +", gain, " 当前进度: ", suit_progress[suit], "/", EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL)
+		
+		# 发送花色进度变化信号
+		emit_signal("suit_progress_changed", suit, suit_progress[suit])
 	
 	last_pattern = pattern
 	last_played_by = 0

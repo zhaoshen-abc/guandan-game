@@ -56,7 +56,10 @@ const ENERGY_OVERFLOW_ENABLED = false      # 是否允许能量溢出
 
 # ========== 花色进度设置 ==========
 # 花色进度面板的目标值（默认）
-const DEFAULT_SUIT_PROGRESS_GOAL = 30
+const DEFAULT_SUIT_PROGRESS_GOAL = 10
+
+# 每张牌对应花色进度的贡献值
+const SUIT_PROGRESS_PER_CARD = 1
 
 # 获取花色进度目标（可按关卡调整）
 static func get_suit_progress_goal(stage: Stage = null) -> int:
@@ -113,6 +116,24 @@ static func calculate_energy_gain(cards: Array, pattern_type: CardPattern.Patter
 static func get_max_energy(general_type: General.GeneralType = General.GeneralType.LIU_BEI) -> int:
 	# 当前所有武将的最大能量都是技能消耗值
 	return get_skill_cost(general_type)
+
+# 计算打出牌后各花色进度的增加值
+# 返回一个字典: {Card.Suit.SPADE: 进度值, Card.Suit.HEART: 进度值, ...}
+static func calculate_suit_progress(cards: Array) -> Dictionary:
+	var progress = {}
+	
+	for card in cards:
+		if card is Card:
+			# 跳过王牌和癞子牌
+			if card.suit == Card.Suit.JOKER or card.suit == Card.Suit.WILD_X:
+				continue
+			
+			# 累加该花色的进度
+			if not progress.has(card.suit):
+				progress[card.suit] = 0
+			progress[card.suit] += SUIT_PROGRESS_PER_CARD
+	
+	return progress
 
 # ========== 平衡调整说明 ==========
 # 
