@@ -54,6 +54,25 @@ const ENERGY_DECAY_ENABLED = false         # 是否启用能量衰减
 const ENERGY_DECAY_RATE = 0.0              # 能量衰减速率（每回合）
 const ENERGY_OVERFLOW_ENABLED = false      # 是否允许能量溢出
 
+# ========== 花色进度设置 ==========
+# 花色进度面板的目标值（默认）
+const DEFAULT_SUIT_PROGRESS_GOAL = 30
+
+# 获取花色进度目标（可按关卡调整）
+static func get_suit_progress_goal(stage: Stage = null) -> int:
+	if stage == null:
+		return DEFAULT_SUIT_PROGRESS_GOAL
+	# 可根据关卡类型或章节进行差异化配置
+	match stage.stage_type:
+		Stage.StageType.BOSS:
+			return DEFAULT_SUIT_PROGRESS_GOAL
+		Stage.StageType.ELITE:
+			return DEFAULT_SUIT_PROGRESS_GOAL
+		Stage.StageType.NORMAL:
+			return DEFAULT_SUIT_PROGRESS_GOAL
+		_:
+			return DEFAULT_SUIT_PROGRESS_GOAL
+
 # ========== 辅助函数 ==========
 
 # 获取牌型能量系数

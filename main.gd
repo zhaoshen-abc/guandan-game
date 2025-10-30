@@ -436,9 +436,7 @@ func _on_debug_show_ai_cards_pressed():
 func _on_gain_energy_pressed():
 	if not game_manager.current_general:
 		return
-	print("game_manager.current_general: %d" % game_manager.current_general.current_energy)
 	game_manager.current_general.add_energy(100)
-	print("game_manager.current_general: %d" % game_manager.current_general.current_energy)
 
 	# 触发浮动文字
 	game_manager.energy_gained.emit(100)

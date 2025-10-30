@@ -111,8 +111,6 @@ func improve_skill():
 # 检查是否可以使用主动技能（需要足够能量）
 func can_use_skill() -> bool:
 	var skill_cost = EnergyConfig.get_skill_cost(general_type)
-	print("current_energy: %d" % current_energy)
-	print("skill_cost: %d" % skill_cost)
 
 	return current_energy >= skill_cost
 

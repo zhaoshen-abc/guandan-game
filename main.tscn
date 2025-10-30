@@ -425,3 +425,151 @@ theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
 theme_override_font_sizes/font_size = 12
 text = "/ 100"
 horizontal_alignment = 1
+
+[node name="SuitProgressPanel#VBox" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 1650.0
+offset_top = 552.0
+offset_right = 1650.0
+offset_bottom = 552.0
+theme_override_constants/separation = 8
+
+[node name="SuitProgressPanel_VBox#HeartRow" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 522.0
+offset_right = 1745.0
+offset_bottom = 522.0
+
+[node name="SuitProgressPanel_VBox_HeartRow#HeartLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 522.0
+offset_right = 1804.0
+offset_bottom = 545.0
+text = "♥ 红桃"
+
+[node name="SuitProgressPanel_VBox_HeartRow#HeartBar" type="ProgressBar" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 522.0
+offset_right = 1749.0
+offset_bottom = 549.0
+size_flags_horizontal = 3
+show_percentage = false
+min_value = 0.0
+max_value = 10.0
+value = 0.0
+
+[node name="SuitProgressPanel_VBox_HeartRow#HeartValueLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1810.0
+offset_top = 522.0
+offset_right = 1880.0
+offset_bottom = 545.0
+text = "0/10"
+
+[node name="SuitProgressPanel_VBox#SpadeRow" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 562.0
+offset_right = 1745.0
+offset_bottom = 562.0
+
+[node name="SuitProgressPanel_VBox_SpadeRow#SpadeLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 562.0
+offset_right = 1802.0
+offset_bottom = 585.0
+text = "♠ 黑桃"
+
+[node name="SuitProgressPanel_VBox_SpadeRow#SpadeBar" type="ProgressBar" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 562.0
+offset_right = 1749.0
+offset_bottom = 589.0
+size_flags_horizontal = 3
+show_percentage = false
+min_value = 0.0
+max_value = 10.0
+value = 0.0
+
+[node name="SuitProgressPanel_VBox_SpadeRow#SpadeValueLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1810.0
+offset_top = 562.0
+offset_right = 1880.0
+offset_bottom = 585.0
+text = "0/10"
+
+[node name="SuitProgressPanel_VBox#DiamondRow" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 605.0
+offset_right = 1745.0
+offset_bottom = 605.0
+
+[node name="SuitProgressPanel_VBox_DiamondRow#DiamondLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 605.0
+offset_right = 1801.0
+offset_bottom = 628.0
+text = "♦ 方块"
+
+[node name="SuitProgressPanel_VBox_DiamondRow#DiamondBar" type="ProgressBar" parent="."]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 605.0
+offset_right = 1749.0
+offset_bottom = 632.0
+size_flags_horizontal = 3
+show_percentage = false
+min_value = 0.0
+max_value = 10.0
+value = 0.0
+
+[node name="SuitProgressPanel_VBox_DiamondRow#DiamondValueLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1810.0
+offset_top = 605.0
+offset_right = 1880.0
+offset_bottom = 628.0
+text = "0/10"
+
+[node name="SuitProgressPanel_VBox#ClubRow" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 1746.0
+offset_top = 645.0
+offset_right = 1746.0
+offset_bottom = 645.0
+
+[node name="SuitProgressPanel_VBox_ClubRow#ClubLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1746.0
+offset_top = 645.0
+offset_right = 1805.0
+offset_bottom = 668.0
+text = "♣ 梅花"
+
+[node name="SuitProgressPanel_VBox_ClubRow#ClubBar" type="ProgressBar" parent="."]
+layout_mode = 0
+offset_left = 1746.0
+offset_top = 645.0
+offset_right = 1750.0
+offset_bottom = 672.0
+size_flags_horizontal = 3
+show_percentage = false
+min_value = 0.0
+max_value = 10.0
+value = 0.0
+
+[node name="SuitProgressPanel_VBox_ClubRow#ClubValueLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 1811.0
+offset_top = 645.0
+offset_right = 1881.0
+offset_bottom = 668.0
+text = "0/10"
