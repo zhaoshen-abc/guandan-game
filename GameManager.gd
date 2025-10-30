@@ -90,6 +90,7 @@ signal event_triggered(event: RandomEvent)
 signal modification_available(mod_type: CardModification.ModificationType)
 signal energy_gained(amount: int)
 signal suit_progress_changed(suit: Card.Suit, progress: int)
+signal suit_effect_triggered(suit: Card.Suit, effect_description: String)
 
 func _ready():
 	if ai_player == null:
@@ -248,6 +249,9 @@ func player_play_cards() -> bool:
 		
 		# 发送花色进度变化信号
 		emit_signal("suit_progress_changed", suit, suit_progress[suit])
+		
+		# 检查是否满足触发条件
+		check_suit_progress_trigger(suit)
 	
 	last_pattern = pattern
 	last_played_by = 0
@@ -608,8 +612,23 @@ func apply_deck_config(deck: Array[Card], config: Dictionary) -> void:
 	for i in range(min(deck.size(), 108)):
 		if config.has(i):
 			var card_data = config[i]
-			deck[i].rank = card_data["rank"]
-			deck[i].suit = card_data["suit"]
+			var rank = card_data["rank"]
+			var suit = card_data["suit"]
+			
+			# 验证rank和suit的有效性
+			if rank >= Card.Rank.TWO and rank <= Card.Rank.ACE:
+				deck[i].rank = rank as Card.Rank
+			else:
+				# 无效rank，使用默认值
+				deck[i].rank = ((i % 13) + 2) as Card.Rank
+				push_warning("Invalid rank value %d for card %d, using default" % [rank, i])
+			
+			if suit >= Card.Suit.SPADE and suit <= Card.Suit.DIAMOND:
+				deck[i].suit = suit as Card.Suit
+			else:
+				# 无效suit，使用默认值
+				deck[i].suit = (int(i / 13) % 4) as Card.Suit
+				push_warning("Invalid suit value %d for card %d, using default" % [suit, i])
 
 # 更新玩家卡组配置
 func update_player_deck_config(new_config: Dictionary) -> void:
@@ -636,8 +655,49 @@ func load_deck_config() -> void:
 	if save_file:
 		var save_data = save_file.get_var()
 		if save_data.has("player_deck_config"):
-			player_deck_config = save_data["player_deck_config"]
+			var loaded_config = save_data["player_deck_config"]
+			# 验证并清理加载的配置
+			if validate_deck_config(loaded_config):
+				player_deck_config = loaded_config
+			else:
+				push_warning("Loaded deck config is invalid, using default")
+				# 保持默认配置，不加载无效数据
 		save_file.close()
+
+# 验证卡组配置的有效性
+func validate_deck_config(config: Dictionary) -> bool:
+	if config.is_empty():
+		return false
+	
+	# 检查是否有足够的牌
+	if config.size() < 108:
+		return false
+	
+	# 验证每张牌的数据
+	for i in range(108):
+		if not config.has(i):
+			push_warning("Deck config missing card at index %d" % i)
+			return false
+		
+		var card_data = config[i]
+		if not card_data.has("rank") or not card_data.has("suit"):
+			push_warning("Card data at index %d missing rank or suit" % i)
+			return false
+		
+		var rank = card_data["rank"]
+		var suit = card_data["suit"]
+		
+		# 验证rank范围（2-14，即TWO到ACE）
+		if rank < Card.Rank.TWO or rank > Card.Rank.ACE:
+			push_warning("Invalid rank %d at card %d" % [rank, i])
+			return false
+		
+		# 验证suit范围（0-3，即SPADE到DIAMOND）
+		if suit < Card.Suit.SPADE or suit > Card.Suit.DIAMOND:
+			push_warning("Invalid suit %d at card %d" % [suit, i])
+			return false
+	
+	return true
 
 # 重置卡组配置
 func reset_deck_config() -> void:
@@ -723,3 +783,113 @@ func get_modification_bonus() -> Dictionary:
 		bonus["can_convert"] = true
 	
 	return bonus
+
+# ========== 花色进度效果系统 ==========
+
+# 检查花色进度是否满足触发条件
+func check_suit_progress_trigger(suit: Card.Suit) -> void:
+	var goal = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	if suit_progress[suit] >= goal:
+		trigger_suit_effect(suit)
+		# 重置进度（扣除目标值，保留超出的部分）
+		suit_progress[suit] -= goal
+		# 发送重置后的进度信号
+		emit_signal("suit_progress_changed", suit, suit_progress[suit])
+
+# 触发花色效果
+func trigger_suit_effect(suit: Card.Suit) -> void:
+	match suit:
+		Card.Suit.HEART:
+			trigger_heart_effect()
+		Card.Suit.DIAMOND:
+			trigger_diamond_effect()
+		Card.Suit.CLUB:
+			trigger_club_effect()
+		Card.Suit.SPADE:
+			trigger_spade_effect()
+
+# 红桃效果：复制最大的牌
+func trigger_heart_effect() -> void:
+	if player_hand.is_empty():
+		print("[红桃效果] 手牌为空，无法复制")
+		return
+	
+	# 找到最大的牌
+	var max_card: Card = null
+	for card in player_hand:
+		if max_card == null or card.get_weight(current_level) > max_card.get_weight(current_level):
+			max_card = card
+	
+	if max_card:
+		# 复制这张牌（创建一个新的Card对象）
+		var copied_card = Card.new(max_card.suit, max_card.rank)
+		player_hand.append(copied_card)
+		sort_player_hand()
+		
+		var effect_desc = "复制了最大的牌：%s" % max_card.get_display_text()
+		print("[红桃效果] ", effect_desc)
+		emit_signal("suit_effect_triggered", Card.Suit.HEART, effect_desc)
+
+# 方块效果：丢弃最小的牌
+func trigger_diamond_effect() -> void:
+	if player_hand.is_empty():
+		print("[方块效果] 手牌为空，无法丢弃")
+		return
+	
+	# 找到最小的牌
+	var min_card: Card = null
+	for card in player_hand:
+		if min_card == null or card.get_weight(current_level) < min_card.get_weight(current_level):
+			min_card = card
+	
+	if min_card:
+		var effect_desc = "丢弃了最小的牌：%s" % min_card.get_display_text()
+		player_hand.erase(min_card)
+		
+		print("[方块效果] ", effect_desc)
+		emit_signal("suit_effect_triggered", Card.Suit.DIAMOND, effect_desc)
+
+# 梅花效果：随机冻结对手三张牌
+func trigger_club_effect() -> void:
+	if ai_player == null or ai_player.hand.is_empty():
+		print("[梅花效果] AI无牌，无法冻结")
+		return
+	
+	# 随机选择最多3张AI的牌进行冻结
+	var cards_to_freeze = min(3, ai_player.hand.size())
+	var shuffled_hand = ai_player.hand.duplicate()
+	shuffled_hand.shuffle()
+	
+	# 获取或创建冻结卡牌列表
+	if not ai_player.has_meta("frozen_cards"):
+		ai_player.set_meta("frozen_cards", [])
+	
+	var frozen_cards = ai_player.get_meta("frozen_cards")
+	
+	for i in range(cards_to_freeze):
+		var card = shuffled_hand[i]
+		# 添加到冻结列表（避免重复）
+		if not frozen_cards.has(card):
+			frozen_cards.append(card)
+	
+	# 更新元数据
+	ai_player.set_meta("frozen_cards", frozen_cards)
+	
+	var effect_desc = "冻结了对手 %d 张牌" % cards_to_freeze
+	print("[梅花效果] ", effect_desc)
+	emit_signal("suit_effect_triggered", Card.Suit.CLUB, effect_desc)
+
+# 黑桃效果：让对方随机摸一张牌
+func trigger_spade_effect() -> void:
+	if ai_deck.is_empty():
+		print("[黑桃效果] AI牌堆为空，无法摸牌")
+		return
+	
+	# 从AI牌堆顶摸一张牌
+	var drawn_card = ai_deck.pop_front()
+	if drawn_card and ai_player:
+		ai_player.hand.append(drawn_card)
+		
+		var effect_desc = "让对手摸了一张牌"
+		print("[黑桃效果] ", effect_desc)
+		emit_signal("suit_effect_triggered", Card.Suit.SPADE, effect_desc)

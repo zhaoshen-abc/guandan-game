@@ -91,7 +91,13 @@ func display_deck_cards(deck_config: Dictionary):
 			Card.Suit.DIAMOND: 0
 		}
 		for card_data in cards:
-			suit_counts[card_data["suit"]] += 1
+			var suit = card_data["suit"]
+			# 边界检查：确保花色值在有效范围内
+			if suit >= 0 and suit <= 3:
+				suit_counts[suit] += 1
+			else:
+				# 无效花色值，记录警告并跳过
+				push_warning("Invalid suit value: %d" % suit)
 		
 		# 显示花色数量
 		for suit in [Card.Suit.SPADE, Card.Suit.HEART, Card.Suit.CLUB, Card.Suit.DIAMOND]:

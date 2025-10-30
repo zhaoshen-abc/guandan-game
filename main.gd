@@ -70,6 +70,11 @@ var get_modification_button: Button
 @onready var club_bar = $"SuitProgressPanel_VBox_ClubRow#ClubBar"
 @onready var club_value_label = $"SuitProgressPanel_VBox_ClubRow#ClubValueLabel"
 
+# 游戏日志UI
+@onready var game_log_panel = $GameLogPanel
+@onready var log_container = $GameLogPanel/VBox/ScrollContainer/LogContainer
+@onready var log_scroll_container = $GameLogPanel/VBox/ScrollContainer
+
 var card_buttons: Array[CardButton] = []
 var ai_card_buttons: Array[CardButton] = []
 
@@ -81,6 +86,10 @@ var is_dragging: bool = false
 var drag_start_pos: Vector2 = Vector2.ZERO
 var drag_end_pos: Vector2 = Vector2.ZERO
 
+# 游戏日志相关
+const MAX_LOG_ENTRIES = 50  # 最多保留的日志条数
+var log_entries: Array = []  # 存储所有日志条目
+
 func _ready():
 	# 连接GameManager信号
 	game_manager.game_started.connect(_on_game_started)
@@ -91,6 +100,7 @@ func _ready():
 	game_manager.general_selected.connect(_on_general_selected)
 	game_manager.stage_completed.connect(_on_stage_completed)
 	game_manager.suit_progress_changed.connect(_on_suit_progress_changed)
+	game_manager.suit_effect_triggered.connect(_on_suit_effect_triggered)
 	
 	# 连接按钮信号
 	start_button.pressed.connect(_on_start_button_pressed)
@@ -168,6 +178,10 @@ func _ready():
 	# 调试面板始终可见
 	if debug_panel:
 		debug_panel.visible = true
+	
+	# 初始化游戏日志
+	if game_log_panel:
+		game_log_panel.visible = false  # 初始隐藏，游戏开始后显示
 
 func _input(event: InputEvent) -> void:
 	if not player_cards_container.visible:
@@ -268,6 +282,10 @@ func show_menu():
 	# 隐藏屏幕角落能量显示
 	if energy_display_corner:
 		energy_display_corner.visible = false
+	
+	# 隐藏游戏日志
+	if game_log_panel:
+		game_log_panel.visible = false
 
 func show_general_select():
 	start_button.visible = false
@@ -331,6 +349,10 @@ func show_game():
 	if energy_display_corner:
 		energy_display_corner.visible = true
 	
+	# 显示游戏日志
+	if game_log_panel:
+		game_log_panel.visible = true
+	
 	# 更新武将技能UI
 	update_general_ui()
 	
@@ -347,6 +369,10 @@ func _on_game_started():
 	
 	# 重置花色进度UI
 	initialize_suit_progress_ui()
+	
+	# 清空并初始化游戏日志
+	clear_game_log()
+	add_game_log("=== 游戏开始 ===", Color(0.5, 1, 0.5))
 
 func _on_cards_dealt():
 	ai_cards_container.visible = true
@@ -922,6 +948,9 @@ func activate_liu_bei_skill():
 	# 显示成功信息
 	center_info_label.text = "使用仁德补牌！摸了" + str(drawn_cards.size()) + "张牌"
 	error_label.text = ""
+	
+	# 添加到游戏日志
+	add_game_log("[刘备技能] 仁德补牌：摸了%d张牌" % drawn_cards.size(), Color(0.5, 0.8, 1))
 
 # 关羽技能（简化：提升选中的第一张牌）
 func activate_guan_yu_skill():
@@ -937,6 +966,7 @@ func activate_guan_yu_skill():
 	if game_manager.current_general.guan_yu_active_skill(game_manager.player_hand, target_card):
 		center_info_label.text = "使用青龙破阵！将一张牌改为J"
 		game_manager.sort_player_hand()
+		add_game_log("[关羽技能] 青龙破阵：将一张牌改为J", Color(1, 0.5, 0.5))
 
 # 张飞技能
 func activate_zhang_fei_skill():
@@ -949,6 +979,7 @@ func activate_zhang_fei_skill():
 		error_label.text = "手牌数量不符或没有连续牌！"
 		return
 	center_info_label.text = "使用咆哮速出！"
+	add_game_log("[张飞技能] 咆哮速出", Color(1, 0.8, 0.3))
 
 # 诸葛亮技能
 func activate_zhuge_liang_skill():
@@ -965,6 +996,7 @@ func activate_zhuge_liang_skill():
 	if game_manager.current_general.zhuge_liang_active_skill(game_manager.player_hand, target_card, Card.Rank.ACE):
 		center_info_label.text = "使用锦囊妙计！调整了一张牌"
 		game_manager.sort_player_hand()
+		add_game_log("[诸葛亮技能] 锦囊妙计：调整了一张牌为A", Color(0.7, 0.5, 1))
 
 # 曹操技能
 func activate_cao_cao_skill():
@@ -981,6 +1013,7 @@ func activate_cao_cao_skill():
 		game_manager.player_hand.append(card)
 	center_info_label.text = "使用唯才是举！摸了2张牌"
 	game_manager.sort_player_hand()
+	add_game_log("[曹操技能] 唯才是举：摸了2张牌", Color(0.8, 0.3, 0.8))
 
 # 孙权技能
 func activate_sun_quan_skill():
@@ -999,6 +1032,7 @@ func activate_sun_quan_skill():
 	if game_manager.current_general.sun_quan_skill(game_manager.player_hand, target_card, new_rank):
 		center_info_label.text = "使用江东稳固！准备将一张牌调整为%d" % new_rank
 		game_manager.sort_player_hand()
+		add_game_log("[孙权技能] 江东稳固：调整牌点数", Color(0.3, 0.8, 0.8))
 
 # 吕布技能
 func activate_lv_bu_skill():
@@ -1014,6 +1048,7 @@ func activate_lv_bu_skill():
 	if not result.is_empty():
 		center_info_label.text = "使用无双乱舞！将顺子改为临时炸弹"
 		game_manager.sort_player_hand()
+		add_game_log("[吕布技能] 无双乱舞：将顺子改为临时炸弹", Color(1, 0.3, 0.3))
 
 # 加载背景图
 func load_background_image():
@@ -1120,3 +1155,63 @@ func _on_suit_progress_changed(suit: Card.Suit, progress: int):
 				club_bar.value = progress
 			if club_value_label:
 				club_value_label.text = "%d/%d" % [progress, max_value]
+
+# 花色效果触发时
+func _on_suit_effect_triggered(suit: Card.Suit, effect_description: String):
+	# 显示效果提示
+	var suit_name = Card.get_suit_name(suit)
+	center_info_label.text = "[%s效果] %s" % [suit_name, effect_description]
+	
+	# 添加到游戏日志
+	add_game_log("[%s效果] %s" % [suit_name, effect_description], Color(1, 0.8, 0.3))
+	
+	# 更新手牌显示（因为红桃和方块会改变手牌）
+	if suit == Card.Suit.HEART or suit == Card.Suit.DIAMOND:
+		update_player_cards()
+	
+	# 更新AI手牌数量（因为黑桃会增加AI手牌）
+	if suit == Card.Suit.SPADE:
+		update_ai_cards_count()
+	
+	print("[花色效果触发] %s: %s" % [suit_name, effect_description])
+
+# ========== 游戏日志系统 ==========
+
+# 添加游戏日志
+func add_game_log(message: String, color: Color = Color.WHITE):
+	if not log_container:
+		return
+	
+	# 创建日志标签
+	var log_label = Label.new()
+	log_label.text = message
+	log_label.add_theme_color_override("font_color", color)
+	log_label.add_theme_font_size_override("font_size", 14)
+	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	log_label.custom_minimum_size = Vector2(360, 0)
+	
+	# 添加到容器
+	log_container.add_child(log_label)
+	log_entries.append(log_label)
+	
+	# 限制日志条数
+	if log_entries.size() > MAX_LOG_ENTRIES:
+		var old_label = log_entries.pop_front()
+		if old_label and is_instance_valid(old_label):
+			old_label.queue_free()
+	
+	# 自动滚动到底部
+	await get_tree().process_frame
+	if log_scroll_container:
+		log_scroll_container.scroll_vertical = int(log_scroll_container.get_v_scroll_bar().max_value)
+
+# 清空游戏日志
+func clear_game_log():
+	if not log_container:
+		return
+	
+	for label in log_entries:
+		if label and is_instance_valid(label):
+			label.queue_free()
+	
+	log_entries.clear()

@@ -58,6 +58,13 @@ func configure_from_stage(stage: Stage) -> void:
 
 # AI出牌逻辑（根据难度调整策略）
 func play_cards(last_pattern: CardPattern) -> Array[Card]:
+	# 解除上回合冻结的牌
+	if has_meta("frozen_cards"):
+		var frozen_cards = get_meta("frozen_cards")
+		if frozen_cards is Array and not frozen_cards.is_empty():
+			print("[AI冻结] 解除 ", frozen_cards.size(), " 张牌的冻结")
+		set_meta("frozen_cards", [])
+	
 	if last_pattern.type == CardPattern.PatternType.INVALID:
 		# 首次出牌
 		return play_first_turn()
@@ -67,7 +74,8 @@ func play_cards(last_pattern: CardPattern) -> Array[Card]:
 
 # 首次出牌（根据难度选择策略）
 func play_first_turn() -> Array[Card]:
-	if hand.is_empty():
+	var available_hand = get_available_hand()
+	if available_hand.is_empty():
 		return []
 	
 	# 新策略：优先出小牌，清理手牌
@@ -77,13 +85,13 @@ func play_first_turn() -> Array[Card]:
 		return smallest_pair
 	
 	# 2. 如果手牌很少且有顺子，尝试打顺子快速出牌
-	if hand.size() <= 10 and difficulty >= 5:
+	if available_hand.size() <= 10 and difficulty >= 5:
 		var straight = try_find_smallest_straight()
 		if not straight.is_empty():
 			return straight
 	
 	# 3. 默认出最小的单牌
-	var smallest_card = hand[hand.size() - 1]
+	var smallest_card = available_hand[available_hand.size() - 1]
 	return [smallest_card]
 
 # 尝试找到顺子（优先找小的）
@@ -93,7 +101,8 @@ func try_find_straight() -> Array[Card]:
 # 尝试找到最小的顺子
 func try_find_smallest_straight() -> Array[Card]:
 	# 寻找5张连续的单牌，从小到大找
-	var sorted_hand = hand.duplicate()
+	var available_hand = get_available_hand()
+	var sorted_hand = available_hand.duplicate()
 	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
 	
 	for i in range(sorted_hand.size() - 4):
@@ -114,9 +123,12 @@ func try_find_smallest_straight() -> Array[Card]:
 # 尝试找到最小的对子
 func try_find_smallest_pair() -> Array[Card]:
 	# 从后往前找（后面是小牌）
-	for i in range(hand.size() - 2, -1, -1):
-		if i + 1 < hand.size() and hand[i].rank == hand[i + 1].rank:
-			return [hand[i], hand[i + 1]]
+	var available_hand = get_available_hand()
+	available_hand.sort_custom(func(a, b): return Card.compare(a, b, current_level))
+	
+	for i in range(available_hand.size() - 2, -1, -1):
+		if i + 1 < available_hand.size() and available_hand[i].rank == available_hand[i + 1].rank:
+			return [available_hand[i], available_hand[i + 1]]
 	return []
 
 # 确保手牌中有炸弹（BOSS专用）
@@ -193,9 +205,10 @@ func find_best_play(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的单牌
 func find_bigger_single(last_pattern: CardPattern) -> Array[Card]:
+	var available_hand = get_available_hand()
 	# 从小到大遍历，优先出小牌
-	for i in range(hand.size() - 1, -1, -1):
-		var card = hand[i]
+	for i in range(available_hand.size() - 1, -1, -1):
+		var card = available_hand[i]
 		var pattern = CardPattern.recognize([card], current_level)
 		if CardPattern.can_beat(pattern, last_pattern, current_level):
 			# 如果这张牌太大（如A以上），并且手牌还很多，考虑是否值得出
@@ -208,14 +221,15 @@ func find_bigger_single(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的对子
 func find_bigger_pair(last_pattern: CardPattern) -> Array[Card]:
+	var available_hand = get_available_hand()
 	# 从小到大遍历，优先出小对子
-	for i in range(hand.size() - 2, -1, -1):
-		if i + 1 < hand.size() and hand[i].rank == hand[i + 1].rank:
-			var pattern = CardPattern.recognize([hand[i], hand[i + 1]], current_level)
+	for i in range(available_hand.size() - 2, -1, -1):
+		if i + 1 < available_hand.size() and available_hand[i].rank == available_hand[i + 1].rank:
+			var pattern = CardPattern.recognize([available_hand[i], available_hand[i + 1]], current_level)
 			if CardPattern.can_beat(pattern, last_pattern, current_level):
 				# 检查是否值得出这对牌
-				if should_play_cards([hand[i], hand[i + 1]], last_pattern):
-					return [hand[i], hand[i + 1]]
+				if should_play_cards([available_hand[i], available_hand[i + 1]], last_pattern):
+					return [available_hand[i], available_hand[i + 1]]
 	# 考虑是否用炸弹
 	if should_use_bomb(last_pattern):
 		return find_any_bomb()
@@ -223,22 +237,24 @@ func find_bigger_pair(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的三张
 func find_bigger_triple(last_pattern: CardPattern) -> Array[Card]:
+	var available_hand = get_available_hand()
 	# 从小到大遍历，优先出小三张
-	for i in range(hand.size() - 3, -1, -1):
-		if i + 2 < hand.size() and hand[i].rank == hand[i + 1].rank and hand[i + 1].rank == hand[i + 2].rank:
-			var pattern = CardPattern.recognize([hand[i], hand[i + 1], hand[i + 2]], current_level)
+	for i in range(available_hand.size() - 3, -1, -1):
+		if i + 2 < available_hand.size() and available_hand[i].rank == available_hand[i + 1].rank and available_hand[i + 1].rank == available_hand[i + 2].rank:
+			var pattern = CardPattern.recognize([available_hand[i], available_hand[i + 1], available_hand[i + 2]], current_level)
 			if CardPattern.can_beat(pattern, last_pattern, current_level):
-				if should_play_cards([hand[i], hand[i + 1], hand[i + 2]], last_pattern):
-					return [hand[i], hand[i + 1], hand[i + 2]]
+				if should_play_cards([available_hand[i], available_hand[i + 1], available_hand[i + 2]], last_pattern):
+					return [available_hand[i], available_hand[i + 1], available_hand[i + 2]]
 	if should_use_bomb(last_pattern):
 		return find_any_bomb()
 	return []
 
 # 找更大的三带二
 func find_bigger_triple_pair(last_pattern: CardPattern) -> Array[Card]:
+	var available_hand = get_available_hand()
 	# 统计每个点数的牌数
 	var rank_groups = {}
-	for card in hand:
+	for card in available_hand:
 		var r = card.rank
 		if not rank_groups.has(r):
 			rank_groups[r] = []
@@ -292,7 +308,8 @@ func find_bigger_triple_pair(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的顺子
 func find_bigger_straight(last_pattern: CardPattern) -> Array[Card]:
-	var sorted_hand = hand.duplicate()
+	var available_hand = get_available_hand()
+	var sorted_hand = available_hand.duplicate()
 	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
 	
 	# 尝试找5张连续的牌（从小到大找）
@@ -331,8 +348,9 @@ func find_bigger_pair_straight(last_pattern: CardPattern) -> Array[Card]:
 	if not can_use_triple_pair:
 		return find_any_bomb()
 	
+	var available_hand = get_available_hand()
 	# 寻找连续的对子（先整理手牌，从小到大）
-	var sorted_hand = hand.duplicate()
+	var sorted_hand = available_hand.duplicate()
 	sorted_hand.sort_custom(func(a, b): return a.rank < b.rank)
 	
 	var pairs: Array = []  # 存储 [rank, card1, card2]
@@ -382,9 +400,10 @@ func find_bigger_steel_plate(last_pattern: CardPattern) -> Array[Card]:
 			return find_any_bomb()
 		return []
 	
+	var available_hand = get_available_hand()
 	# 统计每个点数的牌数
 	var rank_groups = {}
-	for card in hand:
+	for card in available_hand:
 		var r = card.rank
 		if not rank_groups.has(r):
 			rank_groups[r] = []
@@ -429,8 +448,9 @@ func find_bigger_steel_plate(last_pattern: CardPattern) -> Array[Card]:
 
 # 找更大的炸弹
 func find_bigger_bomb(last_pattern: CardPattern) -> Array[Card]:
+	var available_hand = get_available_hand()
 	var rank_groups = {}
-	for card in hand:
+	for card in available_hand:
 		var r = card.rank
 		if not rank_groups.has(r):
 			rank_groups[r] = []
@@ -462,8 +482,9 @@ func find_bigger_straight_flush(_last_pattern: CardPattern) -> Array[Card]:
 
 # 找任意炸弹（最小的）
 func find_any_bomb() -> Array[Card]:
+	var available_hand = get_available_hand()
 	var rank_groups = {}
-	for card in hand:
+	for card in available_hand:
 		var r = card.rank
 		if not rank_groups.has(r):
 			rank_groups[r] = []
@@ -493,6 +514,22 @@ func remove_cards(cards: Array[Card]) -> void:
 				break
 
 # ========== 智能决策辅助函数 ==========
+
+# 获取可用手牌（排除被冻结的牌）
+func get_available_hand() -> Array[Card]:
+	if not has_meta("frozen_cards"):
+		return hand.duplicate()
+	
+	var frozen_cards = get_meta("frozen_cards")
+	if not frozen_cards is Array or frozen_cards.is_empty():
+		return hand.duplicate()
+	
+	var available: Array[Card] = []
+	for card in hand:
+		if not frozen_cards.has(card):
+			available.append(card)
+	
+	return available
 
 # 判断是否应该出这张牌
 func should_play_card(card: Card, last_pattern: CardPattern) -> bool:
