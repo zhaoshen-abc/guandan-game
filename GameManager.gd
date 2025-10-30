@@ -239,6 +239,13 @@ func player_play_cards() -> bool:
 	# 计算并增加能量
 	if current_general:
 		var energy_gain = EnergyConfig.calculate_energy_gain(selected_cards, pattern.type)
+		
+		# 【炸弹增效符】炸弹得分翻倍
+		if has_relic(Relic.RelicType.BOMB_AMPLIFIER):
+			if pattern.type == CardPattern.PatternType.BOMB or pattern.type == CardPattern.PatternType.STRAIGHT_FLUSH:
+				energy_gain *= 2
+				print("[炸弹增效符] 炸弹能量翻倍！")
+		
 		current_general.add_energy(energy_gain)
 		print("[能量系统] 打出 ", pattern.type, " 获得能量: ", energy_gain, " 当前能量: ", current_general.current_energy, "/", current_general.max_energy)
 		
@@ -247,6 +254,23 @@ func player_play_cards() -> bool:
 	
 	# 计算并增加花色进度
 	var suit_progress_gains = EnergyConfig.calculate_suit_progress(selected_cards)
+	
+	# 【人头增幅器】检查是否有人头增幅器遗物
+	if has_relic(Relic.RelicType.FACE_CARD_BOOSTER):
+		# 遍历所有打出的牌，检查是否是人头牌（J、Q、K）
+		for card in selected_cards:
+			if card is Card:
+				# 检查是否是人头牌
+				if card.rank == Card.Rank.JACK or card.rank == Card.Rank.QUEEN or card.rank == Card.Rank.KING:
+					# 跳过王牌和癞子牌
+					if card.suit != Card.Suit.JOKER and card.suit != Card.Suit.WILD_X:
+						# 人头牌额外增加1点进度（实现翻倍效果）
+						if suit_progress_gains.has(card.suit):
+							suit_progress_gains[card.suit] += 1
+						else:
+							suit_progress_gains[card.suit] = 1
+						print("[人头增幅器] ", card.get_display_text(), " 额外获得1点花色进度")
+	
 	for suit in suit_progress_gains:
 		var gain = suit_progress_gains[suit]
 		suit_progress[suit] += gain
@@ -290,8 +314,19 @@ func player_play_cards() -> bool:
 func player_pass() -> void:
 	selected_cards.clear()
 	
-	# 应用过牌相关遗物效果
-	apply_pass_relics()
+	# 【粗布护腕】应用过牌相关遗物效果
+	var game_state = {
+		"player_hand": player_hand,
+		"player_deck": player_deck,
+		"skip_deck_consume": false
+	}
+	
+	for relic in player_relics:
+		relic.apply_pass_effect(game_state)
+	
+	# 检查是否跳过补充牌堆消耗（粗布护腕效果）
+	if game_state.get("skip_deck_consume", false):
+		print("[粗布护腕] 首次Pass不消耗补充牌堆")
 	
 	# 如果上一次是自己出的牌，需要继续出
 	if last_played_by == 0:
@@ -324,6 +359,9 @@ func ai_play_turn() -> void:
 		print("Warning: AI has no cards!")
 		end_game(0)  # 玩家获胜
 		return
+	
+	# 【冻结系统】更新冻结计数器
+	update_freeze_counters()
 	
 	# 如果上一次是AI自己出的牌，清空last_pattern
 	if last_played_by == 1:
@@ -457,7 +495,7 @@ func generate_random_relic(rarity: Relic.Rarity) -> Relic:
 	
 	match rarity:
 		Relic.Rarity.WHITE:
-			# Design2新增的10种遗物 + 旧的白色遗物
+			# Design2新增的10种遗物 + 旧的白色遗物 + 花色进度条系统遗物
 			available_relics = [
 				Relic.RelicType.BRONZE_TOKEN, 
 				Relic.RelicType.CLOTH_WRISTBAND,
@@ -470,7 +508,20 @@ func generate_random_relic(rarity: Relic.Rarity) -> Relic:
 				Relic.RelicType.SINGLE_ENHANCER,
 				Relic.RelicType.MEMORY_FRAGMENT,
 				Relic.RelicType.BOMB_DETECTOR,
-				Relic.RelicType.PATTERN_SOLIDIFIER
+				Relic.RelicType.PATTERN_SOLIDIFIER,
+				# 花色进度条系统遗物
+				Relic.RelicType.FACE_CARD_BOOSTER,
+				Relic.RelicType.DIAMOND_CATALYST,
+				Relic.RelicType.CLUB_CATALYST,
+				Relic.RelicType.HEART_CATALYST,
+				Relic.RelicType.SPADE_CATALYST,
+				Relic.RelicType.DIAMOND_SINGLE_PURGE,
+				Relic.RelicType.DIAMOND_PAIR_PURGE,
+				Relic.RelicType.DIAMOND_LOW_CHAIN,
+				Relic.RelicType.CLUB_FREEZE_PLUS,
+				Relic.RelicType.CLUB_FREEZE_EXTEND,
+				Relic.RelicType.FREEZE_VISUALIZER,
+				Relic.RelicType.FULL_FREEZE_CONTROL
 			]
 		Relic.Rarity.BLUE:
 			available_relics = [Relic.RelicType.RED_HARE, Relic.RelicType.JIANGDONG_SHIP]
@@ -518,8 +569,8 @@ func apply_start_relics() -> void:
 		relic.reset_per_game()
 		relic.apply_start_effect(game_state)
 	
-	# 透视镜片：查看AI手牌中的1张关键牌
-	if has_relic(Relic.RelicType.PERSPECTIVE_LENS):
+	# 透视镜片/八卦阵：查看AI手牌中的1张关键牌
+	if has_relic(Relic.RelicType.PERSPECTIVE_LENS) or has_relic(Relic.RelicType.BAGUA_ARRAY):
 		show_ai_key_card()
 
 # 应用过牌遗物效果
@@ -794,6 +845,25 @@ func get_modification_bonus() -> Dictionary:
 # 检查花色进度是否满足触发条件
 func check_suit_progress_trigger(suit: Card.Suit) -> void:
 	var goal = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	
+	# 【催化剂遗物】根据遗物调整目标值
+	match suit:
+		Card.Suit.DIAMOND:
+			if has_relic(Relic.RelicType.DIAMOND_CATALYST):
+				goal -= 1
+		Card.Suit.CLUB:
+			if has_relic(Relic.RelicType.CLUB_CATALYST):
+				goal -= 1
+		Card.Suit.HEART:
+			if has_relic(Relic.RelicType.HEART_CATALYST):
+				goal -= 1
+		Card.Suit.SPADE:
+			if has_relic(Relic.RelicType.SPADE_CATALYST):
+				goal -= 1
+	
+	# 确保目标值至少为1
+	goal = max(1, goal)
+	
 	if suit_progress[suit] >= goal:
 		trigger_suit_effect(suit)
 		# 重置进度（扣除目标值，保留超出的部分）
@@ -841,18 +911,66 @@ func trigger_diamond_effect() -> void:
 		print("[方块效果] 手牌为空，无法丢弃")
 		return
 	
-	# 找到最小的牌
+	# 【方块单牌清除】优先丢弃没有配对的单张
 	var min_card: Card = null
-	for card in player_hand:
-		if min_card == null or card.get_weight(current_level) < min_card.get_weight(current_level):
-			min_card = card
+	if has_relic(Relic.RelicType.DIAMOND_SINGLE_PURGE):
+		# 统计每个点数的牌数
+		var rank_counts = {}
+		for card in player_hand:
+			if not rank_counts.has(card.rank):
+				rank_counts[card.rank] = []
+			rank_counts[card.rank].append(card)
+		
+		# 找到最小的单张牌
+		for card in player_hand:
+			if rank_counts[card.rank].size() == 1:  # 单张
+				if min_card == null or card.get_weight(current_level) < min_card.get_weight(current_level):
+					min_card = card
+		
+		# 如果没有单张，就找普通的最小牌
+		if min_card == null:
+			for card in player_hand:
+				if min_card == null or card.get_weight(current_level) < min_card.get_weight(current_level):
+					min_card = card
+	else:
+		# 普通逻辑：找到最小的牌
+		for card in player_hand:
+			if min_card == null or card.get_weight(current_level) < min_card.get_weight(current_level):
+				min_card = card
 	
 	if min_card:
+		var cards_to_discard = [min_card]
 		var effect_desc = "丢弃了最小的牌：%s" % min_card.get_display_text()
-		player_hand.erase(min_card)
+		
+		# 【方块对子清除】若最小牌是对子，则全部丢弃
+		if has_relic(Relic.RelicType.DIAMOND_PAIR_PURGE):
+			var pair_cards = []
+			for card in player_hand:
+				if card.rank == min_card.rank:
+					pair_cards.append(card)
+			
+			if pair_cards.size() >= 2:
+				cards_to_discard = pair_cards
+				effect_desc = "丢弃了对子：%s × %d" % [min_card.get_display_text(), pair_cards.size()]
+		
+		# 执行丢弃
+		for card in cards_to_discard:
+			player_hand.erase(card)
 		
 		print("[方块效果] ", effect_desc)
 		emit_signal("suit_effect_triggered", Card.Suit.DIAMOND, effect_desc)
+		
+		# 【方块连锁清除】若丢弃的牌小于10，再触发一次
+		if has_relic(Relic.RelicType.DIAMOND_LOW_CHAIN):
+			if min_card.rank < Card.Rank.TEN:
+				print("[方块连锁清除] 触发连锁效果")
+				# 防止无限递归，只触发一次
+				if not has_meta("diamond_chain_triggered"):
+					set_meta("diamond_chain_triggered", true)
+					# 延迟触发，让UI有时间更新
+					await get_tree().create_timer(0.5).timeout
+					trigger_diamond_effect()
+					remove_meta("diamond_chain_triggered")
 
 # 梅花效果：随机冻结对手三张牌
 func trigger_club_effect() -> void:
@@ -860,27 +978,42 @@ func trigger_club_effect() -> void:
 		print("[梅花效果] AI无牌，无法冻结")
 		return
 	
-	# 随机选择最多3张AI的牌进行冻结
-	var cards_to_freeze = min(3, ai_player.hand.size())
+	# 【梅花冻结强化】多冻结一张
+	var base_freeze_count = 3
+	if has_relic(Relic.RelicType.CLUB_FREEZE_PLUS):
+		base_freeze_count += 1
+	
+	# 随机选择最多N张AI的牌进行冻结
+	var cards_to_freeze = min(base_freeze_count, ai_player.hand.size())
 	var shuffled_hand = ai_player.hand.duplicate()
 	shuffled_hand.shuffle()
 	
 	# 获取或创建冻结卡牌列表
 	if not ai_player.has_meta("frozen_cards"):
-		ai_player.set_meta("frozen_cards", [])
+		ai_player.set_meta("frozen_cards", {})  # 改为字典，存储{card: remaining_turns}
 	
 	var frozen_cards = ai_player.get_meta("frozen_cards")
 	
+	# 【梅花冻结延长】多持续一回合
+	var freeze_duration = 2  # 基础持续2回合
+	if has_relic(Relic.RelicType.CLUB_FREEZE_EXTEND):
+		freeze_duration += 1
+	
+	var newly_frozen = 0
 	for i in range(cards_to_freeze):
 		var card = shuffled_hand[i]
-		# 添加到冻结列表（避免重复）
+		# 添加到冻结列表（如果已冻结则延长时间）
 		if not frozen_cards.has(card):
-			frozen_cards.append(card)
+			frozen_cards[card] = freeze_duration
+			newly_frozen += 1
+		else:
+			# 已冻结的牌，刷新冻结时间
+			frozen_cards[card] = freeze_duration
 	
 	# 更新元数据
 	ai_player.set_meta("frozen_cards", frozen_cards)
 	
-	var effect_desc = "冻结了对手 %d 张牌" % cards_to_freeze
+	var effect_desc = "冻结了对手 %d 张牌（持续%d回合）" % [newly_frozen, freeze_duration]
 	print("[梅花效果] ", effect_desc)
 	emit_signal("suit_effect_triggered", Card.Suit.CLUB, effect_desc)
 
@@ -898,6 +1031,73 @@ func trigger_spade_effect() -> void:
 		var effect_desc = "让对手摸了一张牌"
 		print("[黑桃效果] ", effect_desc)
 		emit_signal("suit_effect_triggered", Card.Suit.SPADE, effect_desc)
+
+# ========== 冻结系统 ==========
+
+# 更新冻结计数器（每个AI回合调用）
+func update_freeze_counters() -> void:
+	if not ai_player or not ai_player.has_meta("frozen_cards"):
+		return
+	
+	var frozen_cards = ai_player.get_meta("frozen_cards")
+	if not frozen_cards is Dictionary:
+		return
+	
+	# 减少所有冻结牌的剩余回合数
+	var cards_to_unfreeze = []
+	for card in frozen_cards:
+		frozen_cards[card] -= 1
+		if frozen_cards[card] <= 0:
+			cards_to_unfreeze.append(card)
+	
+	# 移除已解冻的牌
+	for card in cards_to_unfreeze:
+		frozen_cards.erase(card)
+		print("[冻结系统] ", card.get_display_text(), " 已解冻")
+	
+	# 更新元数据
+	ai_player.set_meta("frozen_cards", frozen_cards)
+	
+	# 【完全冻结控制】检查是否所有AI手牌都被冻结
+	if has_relic(Relic.RelicType.FULL_FREEZE_CONTROL):
+		check_full_freeze_control()
+
+# 检查完全冻结控制效果
+func check_full_freeze_control() -> void:
+	if not ai_player or not ai_player.has_meta("frozen_cards"):
+		return
+	
+	var frozen_cards = ai_player.get_meta("frozen_cards")
+	if not frozen_cards is Dictionary or frozen_cards.is_empty():
+		return
+	
+	# 检查是否所有AI手牌都被冻结
+	if frozen_cards.size() >= ai_player.hand.size():
+		print("[完全冻结控制] AI所有手牌都被冻结！")
+		# TODO: 在UI上提示玩家可以选择丢弃一张AI的牌
+		# 这需要在Main.gd中实现UI交互
+		# 暂时自动丢弃最大的牌
+		var max_card: Card = null
+		for card in frozen_cards:
+			if max_card == null or card.get_weight(current_level) > max_card.get_weight(current_level):
+				max_card = card
+		
+		if max_card and ai_player.hand.has(max_card):
+			ai_player.hand.erase(max_card)
+			frozen_cards.erase(max_card)
+			ai_player.set_meta("frozen_cards", frozen_cards)
+			print("[完全冻结控制] 强制丢弃AI的牌：", max_card.get_display_text())
+
+# 获取当前冻结的牌列表（用于UI显示）
+func get_frozen_cards() -> Array:
+	if not ai_player or not ai_player.has_meta("frozen_cards"):
+		return []
+	
+	var frozen_cards = ai_player.get_meta("frozen_cards")
+	if not frozen_cards is Dictionary:
+		return []
+	
+	return frozen_cards.keys()
 
 # ========== 金币和遗物管理系统 ==========
 

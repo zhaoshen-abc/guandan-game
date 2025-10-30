@@ -1299,29 +1299,8 @@ func show_relic_selection_dialog():
 	popup.name = "RelicSelectionPopup"
 	add_child(popup)
 	
-	# 添加所有遗物类型
-	var relic_types = [
-		# 旧遗物
-		Relic.RelicType.BRONZE_TOKEN,
-		Relic.RelicType.CLOTH_WRISTBAND,
-		Relic.RelicType.RED_HARE,
-		Relic.RelicType.JIANGDONG_SHIP,
-		Relic.RelicType.ZHUGE_CROSSBOW,
-		Relic.RelicType.WEI_KING_SEAL,
-		Relic.RelicType.BAGUA_ARRAY,
-		Relic.RelicType.BRONZE_SPARROW,
-		# Design2新增遗物
-		Relic.RelicType.SUIT_CALIBRATOR,
-		Relic.RelicType.NUMBER_ADJUSTER,
-		Relic.RelicType.PERSPECTIVE_LENS,
-		Relic.RelicType.BOMB_AMPLIFIER,
-		Relic.RelicType.CARD_CONVERTER,
-		Relic.RelicType.STRAIGHT_CONNECTOR,
-		Relic.RelicType.SINGLE_ENHANCER,
-		Relic.RelicType.MEMORY_FRAGMENT,
-		Relic.RelicType.BOMB_DETECTOR,
-		Relic.RelicType.PATTERN_SOLIDIFIER
-	]
+	# 自动读取所有遗物类型（无需手动维护）
+	var relic_types = Relic.RelicType.values()
 	
 	for i in range(relic_types.size()):
 		var relic_type = relic_types[i]

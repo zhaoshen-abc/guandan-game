@@ -58,12 +58,17 @@ func configure_from_stage(stage: Stage) -> void:
 
 # AI出牌逻辑（根据难度调整策略）
 func play_cards(last_pattern: CardPattern) -> Array[Card]:
-	# 解除上回合冻结的牌
+	# 解除上回合冻结的牌（注意：现在冻结由GameManager管理，这里只是清理）
 	if has_meta("frozen_cards"):
 		var frozen_cards = get_meta("frozen_cards")
-		if frozen_cards is Array and not frozen_cards.is_empty():
-			print("[AI冻结] 解除 ", frozen_cards.size(), " 张牌的冻结")
-		set_meta("frozen_cards", [])
+		var count = 0
+		if frozen_cards is Array:
+			count = frozen_cards.size()
+		elif frozen_cards is Dictionary:
+			count = frozen_cards.size()
+		if count > 0:
+			print("[AI冻结] 清理 ", count, " 张牌的冻结记录")
+		# 保持现有格式（由GameManager管理）
 	
 	if last_pattern.type == CardPattern.PatternType.INVALID:
 		# 首次出牌
@@ -521,12 +526,22 @@ func get_available_hand() -> Array[Card]:
 		return hand.duplicate()
 	
 	var frozen_cards = get_meta("frozen_cards")
-	if not frozen_cards is Array or frozen_cards.is_empty():
+	
+	# 支持旧的Array格式和新的Dictionary格式
+	var frozen_list = []
+	if frozen_cards is Array:
+		frozen_list = frozen_cards
+	elif frozen_cards is Dictionary:
+		frozen_list = frozen_cards.keys()
+	else:
+		return hand.duplicate()
+	
+	if frozen_list.is_empty():
 		return hand.duplicate()
 	
 	var available: Array[Card] = []
 	for card in hand:
-		if not frozen_cards.has(card):
+		if not frozen_list.has(card):
 			available.append(card)
 	
 	return available

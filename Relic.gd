@@ -32,6 +32,20 @@ enum RelicType {
 	MEMORY_FRAGMENT,     # 记忆碎片：额外1次调整机会
 	BOMB_DETECTOR,       # 炸弹预警器：AI炸弹提示
 	PATTERN_SOLIDIFIER,  # 牌型固化器：选定牌型优先级提升
+	
+	# 花色进度条系统遗物
+	FACE_CARD_BOOSTER,   # 人头增幅器：人头牌获得双倍花色进度
+	DIAMOND_CATALYST,    # 方块催化剂：方块进度条完成需求-1
+	CLUB_CATALYST,       # 梅花催化剂：梅花进度条完成需求-1
+	HEART_CATALYST,      # 红桃催化剂：红桃进度条完成需求-1
+	SPADE_CATALYST,      # 黑桃催化剂：黑桃进度条完成需求-1
+	DIAMOND_SINGLE_PURGE,# 方块单牌清除：方块进度完成后优先丢弃单张
+	DIAMOND_PAIR_PURGE,  # 方块对子清除：方块进度完成后对子全丢
+	DIAMOND_LOW_CHAIN,   # 方块连锁清除：丢弃小于10的牌再触发一次
+	CLUB_FREEZE_PLUS,    # 梅花冻结强化：梅花进度完成后多冻结一张
+	CLUB_FREEZE_EXTEND,  # 梅花冻结延长：梅花冻结多持续一回合
+	FREEZE_VISUALIZER,   # 冻结可视化：被冻结的卡牌变透明
+	FULL_FREEZE_CONTROL, # 完全冻结控制：对手全被冻结后可丢弃一张
 }
 
 var relic_type: RelicType
@@ -62,6 +76,12 @@ static func get_relic_rarity(type: RelicType) -> Rarity:
 		RelicType.BOMB_AMPLIFIER, RelicType.CARD_CONVERTER, RelicType.STRAIGHT_CONNECTOR, \
 		RelicType.SINGLE_ENHANCER, RelicType.MEMORY_FRAGMENT, RelicType.BOMB_DETECTOR, \
 		RelicType.PATTERN_SOLIDIFIER:
+			return Rarity.WHITE
+		# 花色进度条系统遗物（白色普通品质）
+		RelicType.FACE_CARD_BOOSTER, RelicType.DIAMOND_CATALYST, RelicType.CLUB_CATALYST, \
+		RelicType.HEART_CATALYST, RelicType.SPADE_CATALYST, RelicType.DIAMOND_SINGLE_PURGE, \
+		RelicType.DIAMOND_PAIR_PURGE, RelicType.DIAMOND_LOW_CHAIN, RelicType.CLUB_FREEZE_PLUS, \
+		RelicType.CLUB_FREEZE_EXTEND, RelicType.FREEZE_VISUALIZER, RelicType.FULL_FREEZE_CONTROL:
 			return Rarity.WHITE
 	return Rarity.WHITE
 
@@ -105,6 +125,31 @@ static func get_relic_name(type: RelicType) -> String:
 			return "炸弹预警器"
 		RelicType.PATTERN_SOLIDIFIER:
 			return "牌型固化器"
+		# 花色进度条系统遗物名称
+		RelicType.FACE_CARD_BOOSTER:
+			return "人头增幅器"
+		RelicType.DIAMOND_CATALYST:
+			return "方块催化剂"
+		RelicType.CLUB_CATALYST:
+			return "梅花催化剂"
+		RelicType.HEART_CATALYST:
+			return "红桃催化剂"
+		RelicType.SPADE_CATALYST:
+			return "黑桃催化剂"
+		RelicType.DIAMOND_SINGLE_PURGE:
+			return "方块单牌清除"
+		RelicType.DIAMOND_PAIR_PURGE:
+			return "方块对子清除"
+		RelicType.DIAMOND_LOW_CHAIN:
+			return "方块连锁清除"
+		RelicType.CLUB_FREEZE_PLUS:
+			return "梅花冻结强化"
+		RelicType.CLUB_FREEZE_EXTEND:
+			return "梅花冻结延长"
+		RelicType.FREEZE_VISUALIZER:
+			return "冻结可视化"
+		RelicType.FULL_FREEZE_CONTROL:
+			return "完全冻结控制"
 	return ""
 
 # 获取遗物描述
@@ -147,6 +192,31 @@ static func get_relic_description(type: RelicType) -> String:
 			return "当AI对手即将打出炸弹时，界面会弹出模糊提示（如\"敌方有强力牌型准备\"）"
 		RelicType.PATTERN_SOLIDIFIER:
 			return "选择1种核心牌型（如对子、顺子），本局战斗中该类型牌型的出牌优先级始终高于AI同类型牌型"
+		# 花色进度条系统遗物描述
+		RelicType.FACE_CARD_BOOSTER:
+			return "打出J、Q、K人头牌时，获得双倍的花色进度条增长，快速完成花色进度目标"
+		RelicType.DIAMOND_CATALYST:
+			return "方块花色进度条的完成需求数量减少1，更容易触发方块进度条完成奖励"
+		RelicType.CLUB_CATALYST:
+			return "梅花花色进度条的完成需求数量减少1，更容易触发梅花进度条完成奖励"
+		RelicType.HEART_CATALYST:
+			return "红桃花色进度条的完成需求数量减少1，更容易触发红桃进度条完成奖励"
+		RelicType.SPADE_CATALYST:
+			return "黑桃花色进度条的完成需求数量减少1，更容易触发黑桃进度条完成奖励"
+		RelicType.DIAMOND_SINGLE_PURGE:
+			return "方块进度条完成后触发丢弃效果时，优先选择手牌中没有配对的单张卡牌进行丢弃"
+		RelicType.DIAMOND_PAIR_PURGE:
+			return "方块进度条完成后若要丢弃的最小牌是对子，则将对子的两张牌全部丢弃"
+		RelicType.DIAMOND_LOW_CHAIN:
+			return "方块进度条完成后，若要丢弃的牌数值小于10，则再触发一次丢弃效果（每次最多触发一次）"
+		RelicType.CLUB_FREEZE_PLUS:
+			return "梅花进度条完成后触发冻结效果时，额外多冻结对手1张手牌"
+		RelicType.CLUB_FREEZE_EXTEND:
+			return "梅花进度条完成后触发的冻结效果持续时间额外延长1回合"
+		RelicType.FREEZE_VISUALIZER:
+			return "对手被冻结的卡牌在界面上显示为半透明状态，方便识别已冻结的牌"
+		RelicType.FULL_FREEZE_CONTROL:
+			return "当对手的所有手牌都被冻结时，你可以选择并强制丢弃对手的1张已冻结手牌"
 	return ""
 
 # 重置每局状态
@@ -263,4 +333,54 @@ func has_bomb_detector() -> bool:
 # 检查是否有牌型固化器（选定牌型优先级提升）
 func has_pattern_solidifier() -> bool:
 	return relic_type == RelicType.PATTERN_SOLIDIFIER
+
+# 花色进度条系统遗物效果检查
+
+# 检查是否有人头增幅器（人头牌双倍进度）
+func has_face_card_booster() -> bool:
+	return relic_type == RelicType.FACE_CARD_BOOSTER
+
+# 检查是否有方块催化剂（方块进度需求-1）
+func has_diamond_catalyst() -> bool:
+	return relic_type == RelicType.DIAMOND_CATALYST
+
+# 检查是否有梅花催化剂（梅花进度需求-1）
+func has_club_catalyst() -> bool:
+	return relic_type == RelicType.CLUB_CATALYST
+
+# 检查是否有红桃催化剂（红桃进度需求-1）
+func has_heart_catalyst() -> bool:
+	return relic_type == RelicType.HEART_CATALYST
+
+# 检查是否有黑桃催化剂（黑桃进度需求-1）
+func has_spade_catalyst() -> bool:
+	return relic_type == RelicType.SPADE_CATALYST
+
+# 检查是否有方块单牌清除（优先丢弃单张）
+func has_diamond_single_purge() -> bool:
+	return relic_type == RelicType.DIAMOND_SINGLE_PURGE
+
+# 检查是否有方块对子清除（对子全丢）
+func has_diamond_pair_purge() -> bool:
+	return relic_type == RelicType.DIAMOND_PAIR_PURGE
+
+# 检查是否有方块连锁清除（小于10再触发一次）
+func has_diamond_low_chain() -> bool:
+	return relic_type == RelicType.DIAMOND_LOW_CHAIN
+
+# 检查是否有梅花冻结强化（多冻结一张）
+func has_club_freeze_plus() -> bool:
+	return relic_type == RelicType.CLUB_FREEZE_PLUS
+
+# 检查是否有梅花冻结延长（多冻结一回合）
+func has_club_freeze_extend() -> bool:
+	return relic_type == RelicType.CLUB_FREEZE_EXTEND
+
+# 检查是否有冻结可视化（被冻结牌变透明）
+func has_freeze_visualizer() -> bool:
+	return relic_type == RelicType.FREEZE_VISUALIZER
+
+# 检查是否有完全冻结控制（全被冻结后可丢弃一张）
+func has_full_freeze_control() -> bool:
+	return relic_type == RelicType.FULL_FREEZE_CONTROL
 
