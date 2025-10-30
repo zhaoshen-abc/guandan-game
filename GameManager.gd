@@ -842,8 +842,8 @@ func get_modification_bonus() -> Dictionary:
 
 # ========== 花色进度效果系统 ==========
 
-# 检查花色进度是否满足触发条件
-func check_suit_progress_trigger(suit: Card.Suit) -> void:
+# 获取指定花色的进度目标值（考虑遗物影响）
+func get_suit_progress_goal(suit: Card.Suit) -> int:
 	var goal = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
 	
 	# 【催化剂遗物】根据遗物调整目标值
@@ -862,7 +862,11 @@ func check_suit_progress_trigger(suit: Card.Suit) -> void:
 				goal -= 1
 	
 	# 确保目标值至少为1
-	goal = max(1, goal)
+	return max(1, goal)
+
+# 检查花色进度是否满足触发条件
+func check_suit_progress_trigger(suit: Card.Suit) -> void:
+	var goal = get_suit_progress_goal(suit)
 	
 	if suit_progress[suit] >= goal:
 		trigger_suit_effect(suit)

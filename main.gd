@@ -1117,6 +1117,15 @@ func _on_relic_obtained(relic: Relic):
 	if relic_display_ui:
 		relic_display_ui.update_relics(game_manager.player_relics)
 		center_info_label.text = "获得遗物: " + relic.relic_name
+	
+	# 如果是催化剂遗物，刷新花色进度条UI
+	if relic.relic_type in [
+		Relic.RelicType.DIAMOND_CATALYST,
+		Relic.RelicType.CLUB_CATALYST,
+		Relic.RelicType.HEART_CATALYST,
+		Relic.RelicType.SPADE_CATALYST
+	]:
+		refresh_suit_progress_ui()
 
 # 获得能量时显示浮动文字
 func _on_energy_gained(amount: int):
@@ -1150,55 +1159,72 @@ func _on_energy_gained(amount: int):
 	
 	floating_text.setup("+%d 能量" % amount, start_pos, color)
 
+# 刷新花色进度条UI（当遗物影响目标值时调用）
+func refresh_suit_progress_ui():
+	# 刷新所有花色的进度显示
+	for suit in [Card.Suit.HEART, Card.Suit.SPADE, Card.Suit.DIAMOND, Card.Suit.CLUB]:
+		var progress = game_manager.suit_progress.get(suit, 0)
+		_on_suit_progress_changed(suit, progress)
+
 # 初始化花色进度UI
 func initialize_suit_progress_ui():
-	var max_value = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	# 获取每个花色的目标值（考虑遗物影响）
+	var heart_goal = game_manager.get_suit_progress_goal(Card.Suit.HEART)
+	var spade_goal = game_manager.get_suit_progress_goal(Card.Suit.SPADE)
+	var diamond_goal = game_manager.get_suit_progress_goal(Card.Suit.DIAMOND)
+	var club_goal = game_manager.get_suit_progress_goal(Card.Suit.CLUB)
 	
 	# 设置所有进度条的最大值
 	if heart_bar:
-		heart_bar.max_value = max_value
+		heart_bar.max_value = heart_goal
 		heart_bar.value = 0
 	if spade_bar:
-		spade_bar.max_value = max_value
+		spade_bar.max_value = spade_goal
 		spade_bar.value = 0
 	if diamond_bar:
-		diamond_bar.max_value = max_value
+		diamond_bar.max_value = diamond_goal
 		diamond_bar.value = 0
 	if club_bar:
-		club_bar.max_value = max_value
+		club_bar.max_value = club_goal
 		club_bar.value = 0
 	
 	# 初始化显示文本
 	if heart_value_label:
-		heart_value_label.text = "0/%d" % max_value
+		heart_value_label.text = "0/%d" % heart_goal
 	if spade_value_label:
-		spade_value_label.text = "0/%d" % max_value
+		spade_value_label.text = "0/%d" % spade_goal
 	if diamond_value_label:
-		diamond_value_label.text = "0/%d" % max_value
+		diamond_value_label.text = "0/%d" % diamond_goal
 	if club_value_label:
-		club_value_label.text = "0/%d" % max_value
+		club_value_label.text = "0/%d" % club_goal
 
 # 花色进度变化时更新UI
 func _on_suit_progress_changed(suit: Card.Suit, progress: int):
-	var max_value = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	# 获取该花色的目标值（考虑遗物影响）
+	var max_value = game_manager.get_suit_progress_goal(suit)
+	
 	match suit:
 		Card.Suit.HEART:
 			if heart_bar:
+				heart_bar.max_value = max_value  # 动态更新最大值
 				heart_bar.value = progress
 			if heart_value_label:
 				heart_value_label.text = "%d/%d" % [progress, max_value]
 		Card.Suit.SPADE:
 			if spade_bar:
+				spade_bar.max_value = max_value  # 动态更新最大值
 				spade_bar.value = progress
 			if spade_value_label:
 				spade_value_label.text = "%d/%d" % [progress, max_value]
 		Card.Suit.DIAMOND:
 			if diamond_bar:
+				diamond_bar.max_value = max_value  # 动态更新最大值
 				diamond_bar.value = progress
 			if diamond_value_label:
 				diamond_value_label.text = "%d/%d" % [progress, max_value]
 		Card.Suit.CLUB:
 			if club_bar:
+				club_bar.max_value = max_value  # 动态更新最大值
 				club_bar.value = progress
 			if club_value_label:
 				club_value_label.text = "%d/%d" % [progress, max_value]
@@ -1399,7 +1425,7 @@ func _on_suit_bar_mouse_entered(suit: Card.Suit):
 	
 	# 设置效果描述
 	var description = get_suit_effect_description(suit)
-	var goal = EnergyConfig.DEFAULT_SUIT_PROGRESS_GOAL
+	var goal = game_manager.get_suit_progress_goal(suit)  # 获取受遗物影响的目标值
 	suit_tooltip_description.text = "每打出 %d 张%s牌，触发效果：\n\n%s" % [goal, suit_name, description]
 	
 	# 更新tooltip位置并显示
